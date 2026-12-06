@@ -133,6 +133,21 @@ public class LibraryScanOrchestrationService
         return (reconciliation, scan);
     }
 
+    public Task<(LibraryReconciliationResult Reconciliation, IncrementalScanSummary Scan)> ProcessLibraryAsync(
+        long sourceId,
+        IReadOnlyCollection<string> scannedPaths,
+        bool discoveryCompletedSuccessfully,
+        IMetadataReader metadataReader,
+        bool isKaraoke = false)
+    {
+        return Task.Run(() => ProcessLibrary(
+            sourceId,
+            scannedPaths,
+            discoveryCompletedSuccessfully,
+            metadataReader,
+            isKaraoke));
+    }
+
     private void SynchronizeCdgRelationships(
         long sourceId,
         IReadOnlyCollection<string> scannedPaths)

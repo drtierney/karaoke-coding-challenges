@@ -877,8 +877,8 @@
                 38
             ],
             "outcome": "Run slow library scanning work without blocking the application.",
-            "status": "Planned",
-            "notes": null
+            "status": "Completed",
+            "notes": "Introduced LibraryScannerService.ScanAsync() and LibraryScanOrchestrationService.ProcessLibraryAsync() using Task.Run to offload existing synchronous work. Added AsyncLibraryScanService to coordinate asynchronous discovery, reconciliation, incremental scanning, and SQLite persistence. Created a three-pass console demo covering initial scanning, unchanged-file skipping, and missing-track reconciliation. Added xUnit tests covering asynchronous discovery, persistence, and missing-directory protection. Reviewed ConfigureAwait(false) and the distinction between ThreadPool offloading and native asynchronous I/O. Verified 428 passing solution tests with no failures or skipped tests on .NET 10. Progress reporting and cancellation remain planned for Challenges 046 and 047."
         },
         {
             "number": 46,
