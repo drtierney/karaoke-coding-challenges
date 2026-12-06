@@ -1,4 +1,4 @@
-# Challenge 002 - Karaoke Library Scanner
+# Challenges 002 and 045 - Karaoke Library Scanner
 
 ## Objective
 
@@ -65,3 +65,57 @@ Files by extension:
 .mp3: 3
 .opus: 1
 .cdg: 1
+
+## Challenge 045 - Asynchronous Library Discovery
+
+Challenge 045 extends the existing `LibraryScannerService` with an asynchronous entry point while preserving the original synchronous scanning behaviour.
+
+### ScanAsync()
+
+The new `ScanAsync()` method returns a `Task<List<string>>` and uses `Task.Run()` to execute the existing `Scan()` method on a .NET ThreadPool thread.
+
+```csharp
+public Task<List<string>> ScanAsync(string? folderPath)
+{
+    return Task.Run(() => Scan(folderPath));
+}
+```
+
+This allows callers to await filesystem discovery without executing the synchronous directory traversal directly on the calling thread.
+
+The existing `Scan()` method remains available, and both methods use the same file-discovery logic.
+
+### Supported Files
+
+Asynchronous discovery retains the original scanner's supported formats:
+
+- MP3 (`.mp3`)
+- OPUS (`.opus`)
+- FLAC (`.flac`)
+- CDG (`.cdg`)
+
+File extensions are matched case-insensitively, and scanning includes subdirectories.
+
+### Testing
+
+Challenge 045 introduces a dedicated `KaraokeCodingChallenges.LibraryScanner.Tests` project using xUnit.
+
+The three automated tests verify:
+
+- A missing directory returns an empty collection.
+- Supported file extensions are discovered while unsupported files are ignored.
+- Asynchronous discovery returns the same file paths as synchronous discovery, including files in subdirectories.
+
+### Limitations
+
+`ScanAsync()` uses ThreadPool offloading rather than native asynchronous filesystem enumeration.
+
+The method does not currently support cancellation tokens or progress reporting.
+
+The scanner returns an empty collection for a directory that does not exist. The higher-level `AsyncLibraryScanService` separately validates the directory before starting discovery to protect persisted library records from incorrect missing-track reconciliation.
+
+### Integration
+
+`AsyncLibraryScanService` uses `ScanAsync()` to discover supported media files before passing the results to `LibraryScanOrchestrationService.ProcessLibraryAsync()`.
+
+The complete asynchronous workflow is demonstrated in [Challenge 045 – Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md).

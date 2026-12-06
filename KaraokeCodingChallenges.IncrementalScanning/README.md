@@ -1,8 +1,10 @@
-# Challenges 040–042 and 044 - Incremental Library Scanning and Integration
+# Challenges 040–042, 044–045 - Incremental Library Scanning and Integration
 
 Introduces incremental media library scanning, reconciliation and event-driven library updates using filesystem fingerprints and SQLite persistence.
 
-Challenge 040 avoids unnecessary metadata extraction for unchanged files. Challenge 041 reconciles persisted records against completed filesystem discoveries. Challenge 042 extends these capabilities with FileSystemWatcher notifications, debouncing and automatic SQLite updates when supported media files change.
+Challenge 040 avoids unnecessary metadata extraction for unchanged files. Challenge 041 reconciles persisted records against completed filesystem discoveries. Challenge 042 extends these capabilities with `FileSystemWatcher` notifications, debouncing and automatic SQLite updates when supported media files change.
+
+Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Challenge 045 introduces asynchronous scanning and orchestration entry points using `Task.Run()` and `async`/`await`.
 
 ## Concepts Practised
 
@@ -18,6 +20,9 @@ Challenge 040 avoids unnecessary metadata extraction for unchanged files. Challe
 - `FileSystemWatcher`
 - Asynchronous event handling
 - Debouncing and event coordination
+- `Task` and `Task.Run()`
+- `async` and `await`
+- Asynchronous service coordination
 
 ## Challenge 040 - Incremental Library Scanning
 
@@ -298,6 +303,57 @@ This supports:
 
 The complete workflow is demonstrated in [Challenge 044 – Persistent Library Milestone](../KaraokeCodingChallenges.PersistentLibraryMilestone/README.md).
 
+## Challenge 045 - Async Library Scanner
+
+Challenge 045 introduces asynchronous entry points for library scanning and processing while preserving the existing synchronous scanning, reconciliation and SQLite persistence functionality.
+
+### Asynchronous Library Processing
+
+`LibraryScanOrchestrationService` now provides `ProcessLibraryAsync()`.
+
+The method uses `Task.Run()` to execute the existing `ProcessLibrary()` workflow on a ThreadPool thread.
+
+This allows callers to await the operation without executing the entire synchronous processing workflow directly on the calling thread.
+
+### AsyncLibraryScanService
+
+`AsyncLibraryScanService` coordinates the asynchronous scanning workflow.
+
+Its `ScanLibraryAsync()` method:
+
+1. Validates that the supplied library directory exists.
+2. Awaits `LibraryScannerService.ScanAsync()` to discover supported media files.
+3. Awaits `LibraryScanOrchestrationService.ProcessLibraryAsync()` to reconcile and process the discovered files.
+4. Returns the reconciliation result and incremental scan summary.
+
+Discovery and processing are performed sequentially.
+
+A missing library directory causes a `DirectoryNotFoundException`, preventing reconciliation against an empty discovery result.
+
+### Testing
+
+Automated tests verify that:
+
+- Asynchronous orchestration persists newly discovered tracks.
+- The coordinator discovers and persists files using the existing services.
+- Missing library directories are rejected without marking existing tracks unavailable.
+
+The complete solution passed 428 tests during Challenge 045 validation.
+
+### Limitations
+
+The asynchronous methods offload synchronous operations using `Task.Run()`; they do not introduce native asynchronous filesystem, metadata or SQLite I/O.
+
+Concurrent scans using shared service instances are not guaranteed to be safe.
+
+Directory existence checks do not guarantee that filesystem discovery will complete successfully if the directory becomes inaccessible during scanning.
+
+Progress reporting and cancellation support are deferred to Challenges 046 and 047.
+
+### Demonstration
+
+The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates initial scanning, unchanged-file skipping and missing-track reconciliation using asynchronous coordination.
+
 
 ## Design Decisions
 
@@ -319,7 +375,7 @@ Availability and move updates are applied together within a transaction. The sub
 
 ## Testing
 
-The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **78 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, and Challenge 044 integration.
+The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **81 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, and asynchronous library processing.
 
 Test coverage includes:
 
@@ -332,7 +388,7 @@ Test coverage includes:
 
 Temporary SQLite databases and filesystem files are used for integration tests.
 
-Following Challenge 044, the full solution contains **422 passing tests**, with no failures or skipped tests.
+Following Challenge 045, the full solution contains **428 passing tests**, with no failures or skipped tests.
 
 See the test project README for detailed coverage and historical results from earlier challenges.
 

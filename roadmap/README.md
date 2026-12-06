@@ -39,7 +39,11 @@ The **Persistence** phase is complete, culminating in **Challenge 044 – Persis
 
 This phase introduced JSON and SQLite persistence, relational database repositories, database-backed search, incremental file scanning, filesystem watcher updates, reconciliation, and transactional MP3+CDG companion persistence.
 
-The next phase focuses on **Application Architecture**, beginning with asynchronous library scanning, progress reporting, cancellation, application events, service interfaces, dependency injection, performance profiling, and broader testing.
+The **Application Architecture** phase has begun with **Challenge 045 – Async Library Scanner**.
+
+Challenge 045 introduced asynchronous entry points for media file discovery and library processing using `Task.Run()` and `async`/`await`, while preserving the existing incremental scanning, reconciliation, and SQLite persistence functionality.
+
+The next planned challenge is **Challenge 046 – Scan Progress Reporting**, followed by cancellation support, application events, service interfaces, dependency injection, performance profiling, broader testing, and the Application Architecture Milestone.
 
 Later challenges will introduce playback architecture, MVVM, desktop UI development, and a small music and karaoke player prototype.
 
