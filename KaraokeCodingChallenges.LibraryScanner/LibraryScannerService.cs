@@ -1,4 +1,4 @@
-﻿namespace KaraokeCodingChallenges.LibraryScanner
+namespace KaraokeCodingChallenges.LibraryScanner
 {
     public class LibraryScannerService
     {
@@ -36,6 +36,12 @@
             }
 
             return supportedFiles;
+        }
+
+        public Task<List<string>> ScanAsync(string? folderPath)
+        {
+
+            return Task.Run(() => Scan(folderPath));
         }
 
         internal Dictionary<string, int> CountByExtension(List<string> files)
