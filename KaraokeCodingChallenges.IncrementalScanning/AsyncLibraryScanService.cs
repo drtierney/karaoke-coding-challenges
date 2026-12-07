@@ -1,4 +1,4 @@
-
+using KaraokeCodingChallenges.IncrementalScanning.Enums;
 using KaraokeCodingChallenges.IncrementalScanning.Models;
 using KaraokeCodingChallenges.LibraryScanner;
 using KaraokeCodingChallenges.MetadataReader;
@@ -18,19 +18,26 @@ public class AsyncLibraryScanService
         _orchestrationService = orchestrationService;
     }
 
-
-
     public async Task<(LibraryReconciliationResult Reconciliation, IncrementalScanSummary Scan)> ScanLibraryAsync(
             string folderPath,
             long sourceId,
             IMetadataReader metadataReader,
-            bool isKaraoke = false)
+            bool isKaraoke = false,
+            IProgress<ScanProgress>? progress = null)
     {
         // Validate directory before discovery.
         if (!Directory.Exists(folderPath))
         {
             throw new DirectoryNotFoundException($"Library directory not found: {folderPath}");
         }
+
+        progress?.Report(new ScanProgress
+        {
+            Stage = ScanStage.Discovering,
+            TotalFiles = 0,
+            ProcessedFiles = 0,
+            CurrentFilePath = null
+        });
 
         // Discover files.
         List<string> scannedPaths = await _scanner.ScanAsync(folderPath);
@@ -40,9 +47,10 @@ public class AsyncLibraryScanService
         var results = await _orchestrationService.ProcessLibraryAsync(
             sourceId,
             scannedPaths,
-            discoveryCompletedSuccessfully:true,
+            discoveryCompletedSuccessfully: true,
             metadataReader,
-            isKaraoke);
+            isKaraoke,
+            progress);
 
         // Return the results.
         return results;

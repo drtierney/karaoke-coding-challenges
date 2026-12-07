@@ -1,6 +1,8 @@
-# Challenges 040–042 - Incremental Scanning, Reconciliation and Watcher Tests
+# Challenges 040–042, 044–046 - Incremental Scanning, Reconciliation and Integration Tests
 
-Contains xUnit tests for incremental scanning and SQLite-backed library reconciliation. The suite verifies selective metadata extraction, filesystem fingerprints, track availability updates, moved-file identification, transactional persistence and scan orchestration.
+Contains xUnit unit and integration tests for incremental scanning, SQLite-backed library reconciliation, filesystem watcher updates, karaoke companion persistence, asynchronous library scanning and scan progress reporting.
+
+The suite verifies selective metadata extraction, filesystem fingerprints, track availability updates, moved-file identification, transactional persistence, scan orchestration and strongly typed progress notifications.
 
 ## Challenge 040 - Incremental Scanning Tests
 
@@ -149,14 +151,148 @@ These results were recorded on .NET 10 following the Challenge 042 implementatio
 
 ## Test Infrastructure
 
-The integration tests use:
+The unit and integration tests use:
 
-- **xUnit** for assertions and test execution.
+- **xUnit** for assertions, parameterised tests and test execution.
 - **Temporary SQLite databases** for persistence verification.
 - **Temporary filesystem files and directories** for fingerprinting, modifications and real file moves.
 - **Controlled `IMetadataReader` implementations** for successful and failed metadata extraction.
+- **`RecordingProgress<T>`** for deterministic progress notification capture.
+- **`IDisposable`** for shared test setup and temporary resource cleanup in the progress reporting test classes.
 
-Tests exercise the real repository and persistence implementations rather than using SQLite mocks. Temporary resources are cleaned up after execution.
+Tests exercise the real repository and persistence implementations rather than using SQLite mocks.
+
+Progress reporting tests use synchronous notification recording rather than the standard asynchronous callbacks provided by `Progress<T>`.
+
+Temporary resources are cleaned up after execution.
+
+## Challenge 044 - Persistent Library Milestone Tests
+
+Challenge 044 extends the integration tests to verify karaoke-aware library scanning and MP3+CDG companion persistence.
+
+Test coverage includes:
+
+- Processing MP3 files as primary karaoke tracks.
+- Excluding CDG companion files from independent track processing.
+- Creating companion relationships for unchanged MP3 files.
+- Removing companion relationships without unnecessary metadata extraction.
+- Transactional persistence of MP3+CDG pairs.
+- Rolling back track changes when companion persistence fails.
+
+These tests exercise the integration between incremental scanning, reconciliation and karaoke persistence services.
+
+## Challenge 045 - Async Library Scanner Tests
+
+Challenge 045 introduces tests for asynchronous library processing and coordination.
+
+Test coverage includes:
+
+- Persisting discovered tracks through asynchronous orchestration.
+- Coordinating asynchronous file discovery and incremental processing.
+- Rejecting missing library directories without marking existing tracks unavailable.
+
+The asynchronous workflow continues to use the existing synchronous scanning and persistence implementations through `Task.Run()`.
+
+### Challenge 045 Verification
+
+- IncrementalScanning tests: **81 passed**
+- Full solution tests: **428 passed**
+- Failed: **0**
+- Skipped: **0**
+
+These results were recorded on .NET 10 following the Challenge 045 implementation.
+
+## Challenge 046 - Scan Progress Reporting Tests
+
+Challenge 046 introduces **25 additional tests** covering strongly typed progress reporting throughout the incremental and asynchronous library scanning workflow.
+
+### ScanProgressTests
+
+Ten tests verify the calculated `PercentageComplete` property.
+
+Coverage includes:
+
+- Initial discovery with an unknown file count.
+- Processing before any files have been attempted.
+- Whole-number and fractional percentages.
+- Floating-point division and percentage precision.
+- Processing completion at 100%.
+- Division-by-zero protection for empty libraries.
+- Successful completion of an empty library.
+- Prioritising the `Completed` stage over the calculated processing percentage.
+
+Parameterised tests use xUnit theories to verify multiple combinations of scanning stages and file counts.
+
+### IncrementalScanProgressTests
+
+Five tests verify progress notifications emitted by `IncrementalScanService.ProcessFiles()`.
+
+Coverage includes:
+
+- Initial processing notifications and progress for new files.
+- Progress reporting for unchanged files without additional metadata extraction.
+- Progress reporting when metadata extraction fails.
+- Progress reporting after handled filesystem exceptions.
+- Initial progress reporting for empty file collections.
+
+The tests verify notification counts, ordering, scanning stages, file counts, current file paths and calculated percentages.
+
+Skipped and failed file attempts contribute towards processing progress.
+
+### LibraryScanOrchestrationProgressTests
+
+Five tests verify progress reporting throughout the library orchestration workflow.
+
+Coverage includes:
+
+- Expected scanning stage sequences for music libraries.
+- Karaoke-specific synchronisation notifications and MP3-only processing totals.
+- Successful completion of empty library scans.
+- Rejection of incomplete filesystem discoveries without reporting progress.
+- Forwarding progress reporters through `ProcessLibraryAsync()`.
+
+The tests verify that the `Completed` stage is reported after the required orchestration stages have finished.
+
+### AsyncLibraryScanProgressTests
+
+Five tests verify progress reporting through `AsyncLibraryScanService.ScanLibraryAsync()`.
+
+Coverage includes:
+
+- Complete progress reporting sequences from discovery through completion.
+- Progress reporting during repeated scans containing unchanged files.
+- Successful completion of empty library scans.
+- Missing-directory validation without progress notifications.
+- Compatibility when no progress reporter is supplied.
+
+The tests do not assume a particular filesystem discovery order.
+
+### RecordingProgress<T>
+
+The reusable `RecordingProgress<T>` test helper implements `IProgress<T>` directly and records progress notifications synchronously.
+
+This allows tests to inspect notifications immediately after the scanning operation finishes without relying on asynchronous `Progress<T>` callback scheduling.
+
+The helper is intended for sequential progress reporting rather than concurrent writers.
+
+### Challenge 046 Verification
+
+| Test Class | Passed |
+|---|---:|
+| ScanProgressTests | 10 |
+| IncrementalScanProgressTests | 5 |
+| LibraryScanOrchestrationProgressTests | 5 |
+| AsyncLibraryScanProgressTests | 5 |
+| Total new tests | 25 |
+
+Final validation results:
+
+- IncrementalScanning tests: **106 passed**
+- Full solution tests: **453 passed**
+- Failed: **0**
+- Skipped: **0**
+
+All tests passed on .NET 10 following the Challenge 046 implementation.
 
 ## SQLite Verification
 
@@ -184,6 +320,22 @@ To run the complete solution suite:
 
 ```powershell
 dotnet test
+```
+
+### Running Progress Reporting Tests
+
+To run only the 25 progress reporting tests introduced in Challenge 046:
+
+```powershell
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter "FullyQualifiedName~ScanProgressTests|FullyQualifiedName~IncrementalScanProgressTests|FullyQualifiedName~LibraryScanOrchestrationProgressTests|FullyQualifiedName~AsyncLibraryScanProgressTests"
+```
+
+Individual test classes can also be executed using a fully qualified name filter.
+
+For example:
+
+```powershell
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter FullyQualifiedName~ScanProgressTests
 ```
 
 ## Challenge 040 Verification
