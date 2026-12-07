@@ -1,3 +1,4 @@
+using KaraokeCodingChallenges.IncrementalScanning.Enums;
 using KaraokeCodingChallenges.IncrementalScanning.Models;
 using KaraokeCodingChallenges.IncrementalScanning.Services;
 using KaraokeCodingChallenges.KaraokeFilePairing;
@@ -82,7 +83,8 @@ public class LibraryScanOrchestrationService
             IReadOnlyCollection<string> scannedPaths,
             bool discoveryCompletedSuccessfully,
             IMetadataReader metadataReader,
-            bool isKaraoke = false)
+            bool isKaraoke = false,
+            IProgress<ScanProgress>? progress = null)
     {
         if (!discoveryCompletedSuccessfully)
         {
@@ -113,6 +115,14 @@ public class LibraryScanOrchestrationService
             }
         }
 
+        progress?.Report(new ScanProgress
+        {
+            Stage = ScanStage.Reconciling,
+            TotalFiles = audioPaths.Count,
+            ProcessedFiles = 0,
+            CurrentFilePath = null
+        });
+
         LibraryReconciliationResult reconciliation = Reconcile(
             sourceId,
             audioPaths,
@@ -123,12 +133,29 @@ public class LibraryScanOrchestrationService
             sourceId,
             metadataReader,
             isKaraoke,
-            cdgPathsByMp3);
+            cdgPathsByMp3,
+            progress);
 
         if (isKaraoke)
         {
+            progress?.Report(new ScanProgress
+            {
+                Stage = ScanStage.Synchronizing,
+                TotalFiles = audioPaths.Count,
+                ProcessedFiles = scan.Total,
+                CurrentFilePath = null
+            });
+
             SynchronizeCdgRelationships(sourceId, scannedPaths);
         }
+
+        progress?.Report(new ScanProgress
+        {
+            Stage = ScanStage.Completed,
+            TotalFiles = audioPaths.Count,
+            ProcessedFiles = scan.Total,
+            CurrentFilePath = null
+        });
 
         return (reconciliation, scan);
     }
@@ -138,14 +165,16 @@ public class LibraryScanOrchestrationService
         IReadOnlyCollection<string> scannedPaths,
         bool discoveryCompletedSuccessfully,
         IMetadataReader metadataReader,
-        bool isKaraoke = false)
+        bool isKaraoke = false,
+        IProgress<ScanProgress>? progress = null)
     {
         return Task.Run(() => ProcessLibrary(
             sourceId,
             scannedPaths,
             discoveryCompletedSuccessfully,
             metadataReader,
-            isKaraoke));
+            isKaraoke,
+            progress));
     }
 
     private void SynchronizeCdgRelationships(

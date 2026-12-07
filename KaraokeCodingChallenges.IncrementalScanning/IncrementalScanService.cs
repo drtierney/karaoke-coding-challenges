@@ -165,11 +165,23 @@ public class IncrementalScanService
         long sourceId,
         IMetadataReader metadataReader,
         bool isKaraoke = false,
-        IReadOnlyDictionary<string, string>? cdgPathsByMp3 = null)
+        IReadOnlyDictionary<string, string>? cdgPathsByMp3 = null,
+        IProgress<ScanProgress>? progress = null)
     {
         IncrementalScanSummary summary = new IncrementalScanSummary();
 
-        foreach (string filePath in filePaths)
+        List<string> files = filePaths.ToList();
+        int totalFiles = files.Count;
+
+        progress?.Report(new ScanProgress
+        {
+            Stage = ScanStage.Processing,
+            TotalFiles = totalFiles,
+            ProcessedFiles = 0,
+            CurrentFilePath = null
+        });
+
+        foreach (string filePath in files)
         {
             summary.Total++;
 
@@ -229,6 +241,16 @@ public class IncrementalScanService
             catch (IOException)
             {
                 summary.Failed++;
+            }
+            finally
+            {
+                progress?.Report(new ScanProgress
+                {
+                    Stage = ScanStage.Processing,
+                    TotalFiles = totalFiles,
+                    ProcessedFiles = summary.Total,
+                    CurrentFilePath = filePath
+                });
             }
         }
 
