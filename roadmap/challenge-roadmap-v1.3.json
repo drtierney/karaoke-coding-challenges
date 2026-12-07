@@ -887,15 +887,19 @@
             "category": "Async & Events",
             "concepts": [
                 "IProgress<T>",
+                "Progress<T>",
                 "progress models",
-                "event-driven updates"
+                "calculated properties",
+                "floating-point percentage calculations",
+                "synchronization contexts",
+                "asynchronous callback coordination"
             ],
             "buildsOn": [
                 45
             ],
             "outcome": "Report useful scan progress to callers.",
-            "status": "Planned",
-            "notes": null
+            "status": "Completed",
+            "notes": "Introduced ScanStage and ScanProgress models with calculated processing percentages and empty-library completion handling. Added optional IProgress<ScanProgress> reporting throughout asynchronous discovery, library reconciliation, incremental file processing, karaoke companion synchronisation, and workflow completion. Unchanged files and handled failures contribute towards processing progress. Extended the existing Async Library Scanner demo with Progress<ScanProgress> and a channel-based sequential synchronization context to preserve callback ordering and drain pending notifications before displaying scan statistics. Added 25 automated tests using a reusable RecordingProgress<T> helper. Verified 106 passing IncrementalScanning tests and 453 passing solution tests with no failures or skipped tests on .NET 10. All three demonstration scenarios executed successfully. Cancellation support remains planned for Challenge 047."
         },
         {
             "number": 47,

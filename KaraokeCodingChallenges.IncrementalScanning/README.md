@@ -1,10 +1,10 @@
-# Challenges 040–042, 044–045 - Incremental Library Scanning and Integration
+# Challenges 040–042, 044–046 - Incremental Library Scanning and Integration
 
 Introduces incremental media library scanning, reconciliation and event-driven library updates using filesystem fingerprints and SQLite persistence.
 
 Challenge 040 avoids unnecessary metadata extraction for unchanged files. Challenge 041 reconciles persisted records against completed filesystem discoveries. Challenge 042 extends these capabilities with `FileSystemWatcher` notifications, debouncing and automatic SQLite updates when supported media files change.
 
-Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Challenge 045 introduces asynchronous scanning and orchestration entry points using `Task.Run()` and `async`/`await`.
+Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Challenge 045 introduces asynchronous scanning and orchestration entry points using `Task.Run()` and `async`/`await`. Challenge 046 introduces strongly typed scan progress reporting using `IProgress<ScanProgress>`, allowing callers to receive scanning stage notifications, file counts and processing percentages throughout the asynchronous library scanning workflow.
 
 ## Concepts Practised
 
@@ -23,6 +23,13 @@ Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Chal
 - `Task` and `Task.Run()`
 - `async` and `await`
 - Asynchronous service coordination
+- `IProgress<T>` and `Progress<T>`
+- Strongly typed progress models
+- Calculated read-only properties
+- Floating-point percentage calculations
+- Optional progress reporting
+- Separation of scanning logic and presentation
+- Progress reporting through asynchronous service layers
 
 ## Challenge 040 - Incremental Library Scanning
 
@@ -348,11 +355,189 @@ Concurrent scans using shared service instances are not guaranteed to be safe.
 
 Directory existence checks do not guarantee that filesystem discovery will complete successfully if the directory becomes inaccessible during scanning.
 
-Progress reporting and cancellation support are deferred to Challenges 046 and 047.
+Progress reporting is introduced in Challenge 046. Cancellation support is deferred to Challenge 047.
 
 ### Demonstration
 
 The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates initial scanning, unchanged-file skipping and missing-track reconciliation using asynchronous coordination.
+
+## Challenge 046 - Scan Progress Reporting
+
+Challenge 046 extends the asynchronous library scanning workflow with optional, strongly typed progress reporting using `IProgress<ScanProgress>`.
+
+Callers can receive progress notifications without introducing dependencies on a console application, graphical interface or specific presentation framework.
+
+### `ScanStage`
+
+The `ScanStage` enum represents the different stages of the library scanning workflow.
+
+| Stage | Description |
+|---|---|
+| `Discovering` | Discover supported media files within the library |
+| `Reconciling` | Compare discovered files with persisted track records |
+| `Processing` | Process files through the incremental scanning service |
+| `Synchronizing` | Synchronise karaoke companion relationships |
+| `Completed` | Indicate that the scanning workflow has finished |
+
+The `Synchronizing` stage is only reported for karaoke sources.
+
+### `ScanProgress`
+
+The `ScanProgress` model provides a strongly typed representation of each progress notification.
+
+| Property | Type | Description |
+|---|---|---|
+| `Stage` | `ScanStage` | Current scanning stage |
+| `TotalFiles` | `int` | Total number of files selected for processing |
+| `ProcessedFiles` | `int` | Number of files attempted |
+| `CurrentFilePath` | `string?` | File associated with the current progress notification |
+| `PercentageComplete` | `double` | Calculated file processing percentage |
+
+The supplied properties use `init` accessors. `PercentageComplete` is a calculated, read-only property.
+
+The percentage calculation:
+
+- Uses floating-point division to preserve fractional percentages.
+- Returns 0% when the total number of files is zero and the scan has not completed.
+- Returns 100% when the stage is `Completed`, including successful empty library scans.
+
+### Progress Reporting Architecture
+
+The following methods accept an optional `IProgress<ScanProgress>` parameter:
+
+| Method | Responsibility |
+|---|---|
+| `AsyncLibraryScanService.ScanLibraryAsync()` | Report discovery and forward the progress reporter |
+| `LibraryScanOrchestrationService.ProcessLibraryAsync()` | Forward the progress reporter to the synchronous orchestration method |
+| `LibraryScanOrchestrationService.ProcessLibrary()` | Report reconciliation, karaoke synchronisation and completion |
+| `IncrementalScanService.ProcessFiles()` | Report initial processing and individual file progress |
+
+The same progress reporter is forwarded through each service layer.
+
+The parameter defaults to `null`, allowing existing callers to continue using the scanning services without receiving progress notifications.
+
+### Incremental File Processing
+
+`IncrementalScanService.ProcessFiles()` materialises the supplied file paths into a list before processing begins, allowing the total number of files to be determined without enumerating the original collection twice.
+
+An initial processing notification is reported before entering the file processing loop.
+
+Subsequent notifications are reported from a `finally` block after each file attempt. This ensures progress reporting also occurs when files are skipped or encounter handled failures.
+
+Files contributing towards processing progress include:
+
+- Newly discovered files.
+- Modified files.
+- Unchanged files.
+- Files that fail metadata extraction.
+- Files that encounter handled filesystem exceptions.
+
+The existing `IncrementalScanSummary.Total` property provides the processed-file counter.
+
+Processing progress represents attempted files rather than successfully persisted tracks.
+
+### Orchestration Progress
+
+`LibraryScanOrchestrationService` reports reconciliation before incremental file processing begins.
+
+For karaoke sources, only MP3 files contribute towards the processing total. CDG companion files are managed separately and do not inflate the track count.
+
+After incremental processing, karaoke sources report the `Synchronizing` stage before companion relationships are synchronised.
+
+The `Completed` stage is reported after all required orchestration operations have finished without an unhandled exception.
+
+Individual file failures may still be recorded in the returned scan summary.
+
+### Progress Reporting Workflow
+
+```mermaid
+flowchart TD
+    A[Validate library directory] --> B[Report Discovering]
+    B --> C[Discover supported files]
+    C --> D[Report Reconciling]
+    D --> E[Reconcile library]
+    E --> F[Report initial Processing progress]
+    F --> G[Process files and report progress]
+    G --> H{Karaoke source?}
+    H -->|Yes| I[Report Synchronizing]
+    I --> J[Synchronise companion relationships]
+    J --> K[Report Completed]
+    H -->|No| K
+    K --> L[Return reconciliation and scan results]
+```
+
+### Example Usage
+
+A calling application can create a progress reporter and pass it into the asynchronous scanning service.
+
+```csharp
+IProgress<ScanProgress> progress =
+    new Progress<ScanProgress>(update =>
+    {
+        Console.WriteLine(
+            $"{update.Stage}: {update.PercentageComplete:F1}%");
+    });
+
+var (reconciliation, scan) =
+    await asyncLibraryScanService.ScanLibraryAsync(
+        libraryPath,
+        sourceId,
+        metadataReader,
+        progress: progress);
+```
+
+The calling application determines how progress notifications are presented.
+
+The standard `Progress<T>` implementation uses the synchronization context captured when it is created. Without a synchronization context, callbacks are dispatched asynchronously through the ThreadPool.
+
+Awaiting the scanning operation does not necessarily guarantee that all progress callbacks have finished executing.
+
+The scanning services depend only on the `IProgress<T>` interface and do not manage callback scheduling or presentation.
+
+### Testing
+
+Challenge 046 introduces 25 additional automated tests.
+
+| Test Class | Tests |
+|---|---:|
+| `ScanProgressTests` | 10 |
+| `IncrementalScanProgressTests` | 5 |
+| `LibraryScanOrchestrationProgressTests` | 5 |
+| `AsyncLibraryScanProgressTests` | 5 |
+| Total | 25 |
+
+Test coverage includes:
+
+- Percentage calculations and fractional values.
+- Empty library completion.
+- Progress reporting for new and unchanged files.
+- Metadata extraction failures and handled filesystem exceptions.
+- Music and karaoke progress reporting sequences.
+- MP3-only processing totals for karaoke sources.
+- Asynchronous progress forwarding.
+- Invalid directory and incomplete discovery protection.
+- Compatibility when no progress reporter is supplied.
+
+A reusable synchronous `RecordingProgress<T>` helper captures progress notifications deterministically during tests.
+
+Following Challenge 046, the IncrementalScanning test project contains 106 passing tests, and the complete solution contains 453 passing tests.
+
+### Scope and Limitations
+
+- Discovery reports its current stage without individual file discovery percentages.
+- Processing percentages represent file attempts rather than elapsed time or estimated remaining duration.
+- A processing percentage of 100% does not necessarily indicate that reconciliation, processing and companion synchronisation have all completed.
+- Progress reporting does not currently include throttling or notification aggregation for large libraries.
+- Cancellation support is deferred to Challenge 047.
+- Concurrent scanning using shared service instances is not guaranteed to be safe.
+
+### Demonstration
+
+The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) has been extended to display scanning progress across its three existing demonstration scenarios.
+
+The demo uses `Progress<ScanProgress>` with a dedicated sequential synchronization context to display progress notifications in reporting order and drain pending callbacks before presenting the scan statistics.
+
+The synchronization context remains isolated within the demonstration project.
 
 
 ## Design Decisions
@@ -375,7 +560,7 @@ Availability and move updates are applied together within a transaction. The sub
 
 ## Testing
 
-The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **81 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, and asynchronous library processing.
+The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **106 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, asynchronous library processing and scan progress reporting.
 
 Test coverage includes:
 
@@ -385,10 +570,15 @@ Test coverage includes:
 - Filesystem watcher event handling and debouncing.
 - MP3+CDG pairing and companion relationship synchronisation.
 - Transactional karaoke persistence and rollback.
+- Asynchronous library discovery and processing coordination.
+- Progress percentage calculations and empty library handling.
+- Progress notifications for successful, skipped and failed file attempts.
+- Music and karaoke scanning stage sequences.
+- Asynchronous progress forwarding and optional progress reporting.
 
 Temporary SQLite databases and filesystem files are used for integration tests.
 
-Following Challenge 045, the full solution contains **428 passing tests**, with no failures or skipped tests.
+Following Challenge 046, the full solution contains **453 passing tests**, with no failures or skipped tests.
 
 See the test project README for detailed coverage and historical results from earlier challenges.
 
@@ -415,6 +605,8 @@ See the demo README for the full example output.
 
 ## Future Improvements
 
+- Introduce user-controlled cancellation for library scanning.
 - Measure scanning performance across larger libraries.
+- Consider progress notification throttling and aggregation.
 - Consider content hashing or confirmation for stronger moved-file identification.
-- Improve scan reporting, discovery diagnostics and partial-failure handling.
+- Improve discovery diagnostics and partial-failure handling.

@@ -39,11 +39,17 @@ The **Persistence** phase is complete, culminating in **Challenge 044 – Persis
 
 This phase introduced JSON and SQLite persistence, relational database repositories, database-backed search, incremental file scanning, filesystem watcher updates, reconciliation, and transactional MP3+CDG companion persistence.
 
-The **Application Architecture** phase has begun with **Challenge 045 – Async Library Scanner**.
+The **Application Architecture** phase is underway, with Challenges 045 and 046 completed.
 
 Challenge 045 introduced asynchronous entry points for media file discovery and library processing using `Task.Run()` and `async`/`await`, while preserving the existing incremental scanning, reconciliation, and SQLite persistence functionality.
 
-The next planned challenge is **Challenge 046 – Scan Progress Reporting**, followed by cancellation support, application events, service interfaces, dependency injection, performance profiling, broader testing, and the Application Architecture Milestone.
+Challenge 046 extends the asynchronous scanning workflow with strongly typed progress reporting using `IProgress<ScanProgress>` and `Progress<ScanProgress>`. Callers can receive scanning stage notifications, file counts, filenames and calculated processing percentages without introducing dependencies on a specific presentation framework.
+
+The existing Async Library Scanner demo has been extended to demonstrate ordered progress notifications across initial scanning, unchanged-file skipping and missing-track reconciliation.
+
+Challenge 046 introduces 25 additional automated tests, bringing the complete solution to **453 passing tests**, with no failures or skipped tests.
+
+The next planned challenge is **Challenge 047 – Cancellation Support**, followed by application events, service interfaces, dependency injection, performance profiling, broader testing, and the Application Architecture Milestone.
 
 Later challenges will introduce playback architecture, MVVM, desktop UI development, and a small music and karaoke player prototype.
 

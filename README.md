@@ -16,6 +16,7 @@ The challenges build on one another over time, starting with core C# concepts an
 - Configuration and validation
 - Exception handling
 - Asynchronous programming with `Task` and `async`/`await`
+- Strongly typed progress reporting with `IProgress<T>` and `Progress<T>`
 - Unit and integration testing with xUnit
 - JSON serialization and persistence
 - Playlists and playback state
@@ -27,23 +28,31 @@ Milestone challenges periodically bring several earlier components together into
 
 ## Current Progress
 
-The challenge series has completed **Challenge 045 – Async Library Scanner**, the first challenge in the Application Architecture phase.
+The challenge series has completed **Challenge 046 – Scan Progress Reporting**, the second challenge in the Application Architecture phase.
 
-Challenge 045 introduces asynchronous file discovery and library processing using `Task.Run()`, `Task`, and `async`/`await`. The new `AsyncLibraryScanService` coordinates filesystem discovery, incremental scanning, reconciliation, and SQLite persistence without requiring the calling application to execute the synchronous workflow directly on its thread.
+Challenge 046 extends the asynchronous library scanning workflow with strongly typed progress notifications using `IProgress<ScanProgress>` and `Progress<ScanProgress>`.
 
-A dedicated [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates three scanning scenarios:
+Callers can receive scanning stage notifications, file counts, filenames and calculated processing percentages without introducing dependencies on a specific presentation framework.
+
+The implementation builds upon **Challenge 045 – Async Library Scanner**, which introduced asynchronous file discovery and library processing using `Task.Run()`, `Task`, and `async`/`await`.
+
+The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates progress reporting across three scanning scenarios:
 
 - Initial discovery and persistence of two media tracks.
 - Skipping unchanged files without repeating metadata extraction.
 - Missing-track reconciliation while preserving existing SQLite records.
 
-The implementation builds upon **Challenge 044 – Persistent Library Milestone**, which integrated SQLite persistence, incremental scanning, library reconciliation, and MP3+CDG companion-file management into a complete workflow.
+The demo uses a dedicated sequential synchronization context to display progress notifications in reporting order before presenting scan statistics.
+
+The underlying scanning architecture builds upon **Challenge 044 – Persistent Library Milestone**, which integrated SQLite persistence, incremental scanning, library reconciliation, and MP3+CDG companion-file management into a complete workflow.
 
 The [Persistent Library Milestone demo](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) continues to demonstrate seven scanning scenarios, including metadata updates, karaoke companion synchronisation, missing-file reconciliation, and track restoration.
 
-The latest full solution validation completed successfully with **428 passing tests**, no failures, and no skipped tests.
+Challenge 046 introduces 25 additional automated tests covering percentage calculations, incremental file progress, orchestration stages and asynchronous progress forwarding.
 
-The next planned challenge is **Challenge 046 – Scan Progress Reporting**, introducing progress updates using `IProgress<T>`.
+The latest full solution validation completed successfully with **453 passing tests**, no failures, and no skipped tests.
+
+The next planned challenge is **Challenge 047 – Cancellation Support**, introducing user-controlled cancellation of asynchronous library scanning using cancellation tokens.
 
 The challenge table below shows the completed challenges and the currently planned roadmap. More detailed information, including concepts, dependencies, expected outcomes, and notes, is available in the [roadmap](roadmap/README.md).
 
@@ -123,7 +132,7 @@ Individual challenge READMEs contain additional information about their implemen
 | 043 | [Database & Persistence Testing](KaraokeCodingChallenges.MediaLibraryDatabase.Tests/README.md#challenge-043---database--persistence-testing) | ☑ Completed |
 | 044 | [Persistent Library Milestone](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) | ☑ Completed |
 | 045 | [Async Library Scanner](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) | ☑ Completed |
-| 046 | Scan Progress Reporting | ☐ Planned |
+| 046 | [Scan Progress Reporting](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-046---scan-progress-reporting) | ☑ Completed |
 | 047 | Cancellation Support | ☐ Planned |
 | 048 | Application Events & Delegates | ☐ Planned |
 | 049 | Service Interfaces | ☐ Planned |
