@@ -1,6 +1,7 @@
-
+using KaraokeCodingChallenges.AsyncLibraryScanner.Demo;
 using KaraokeCodingChallenges.Configuration;
 using KaraokeCodingChallenges.IncrementalScanning;
+using KaraokeCodingChallenges.IncrementalScanning.Enums;
 using KaraokeCodingChallenges.IncrementalScanning.Models;
 using KaraokeCodingChallenges.IncrementalScanning.Services;
 using KaraokeCodingChallenges.LibraryScanner;
@@ -10,7 +11,8 @@ using KaraokeCodingChallenges.MediaLibraryDatabase.Repositories;
 using KaraokeCodingChallenges.MediaLibraryDatabase.Services;
 using KaraokeCodingChallenges.MetadataReader;
 
-Console.WriteLine("Challenge 045 - Async Library Scanner Demo");
+
+Console.WriteLine("Challenges 045-046 - Async Library Scanner Demo");
 Console.WriteLine();
 
 string tempDirectory = Path.Combine(Path.GetTempPath(), $"karaoke-async-demo-{Guid.NewGuid():N}");
@@ -81,10 +83,12 @@ try
 
     // Await the complete scanning workflow.
     var (reconciliation, scan) =
-        await asyncLibraryScanService.ScanLibraryAsync(
+        await ScanWithProgressAsync(
+            asyncLibraryScanService,
             libraryPath,
             sourceId,
             metadataReader);
+
 
     // Display the scan results.
     PrintStatistics(reconciliation, scan);
@@ -97,7 +101,8 @@ try
 
     // Run the same asynchronous workflow again.
     var (secondReconciliation, secondScan) =
-        await asyncLibraryScanService.ScanLibraryAsync(
+        await ScanWithProgressAsync(
+            asyncLibraryScanService,
             libraryPath,
             sourceId,
             metadataReader);
@@ -121,7 +126,8 @@ try
     File.Delete(musePath);
 
     var (thirdReconciliation, thirdScan) =
-        await asyncLibraryScanService.ScanLibraryAsync(
+        await ScanWithProgressAsync(
+            asyncLibraryScanService,
             libraryPath,
             sourceId,
             metadataReader);
@@ -159,6 +165,86 @@ void PrintStatistics(
     Console.WriteLine($"Skipped:        {scan.Skipped}");
     Console.WriteLine($"Failed:         {scan.Failed}");
     Console.WriteLine($"Missing tracks: {reconciliation.MissingTrackCount}");
+}
+
+void PrintProgress(ScanProgress progress)
+{
+    switch (progress.Stage)
+    {
+        case ScanStage.Discovering:
+            // Display discovery message.
+            Console.WriteLine("Discovering media files...");
+            break;
+
+        case ScanStage.Reconciling:
+            // Display reconciliation message.
+            Console.WriteLine($"Reconciling library ({progress.TotalFiles} file(s))...");
+            break;
+
+        case ScanStage.Processing:
+            if (progress.CurrentFilePath is null)
+            {
+                Console.WriteLine($"Processing {progress.TotalFiles} file(s)...");
+            }
+            else
+            {
+                Console.WriteLine($"[{progress.PercentageComplete:F1}%] {progress.ProcessedFiles}/{progress.TotalFiles} - {Path.GetFileName(progress.CurrentFilePath)}");
+            }
+            break;
+
+        case ScanStage.Synchronizing:
+            // Display synchronization message.
+            Console.WriteLine("Synchronizing karaoke companions...");
+            break;
+
+        case ScanStage.Completed:
+            // Display completion message.
+            Console.WriteLine("Library scan completed (100%).");
+            break;
+    }
+}
+
+async Task<(LibraryReconciliationResult Reconciliation,
+    IncrementalScanSummary Scan)> ScanWithProgressAsync(
+        AsyncLibraryScanService service,
+        string folderPath,
+        long sourceId,
+        IMetadataReader metadataReader)
+{
+    SequentialProgressSynchronizationContext context = new();
+
+    SynchronizationContext? originalContext =
+        SynchronizationContext.Current;
+
+    IProgress<ScanProgress> progress;
+
+    try
+    {
+        SynchronizationContext.SetSynchronizationContext(context);
+
+        progress = new Progress<ScanProgress>(PrintProgress);
+    }
+    finally
+    {
+        SynchronizationContext.SetSynchronizationContext(originalContext);
+    }
+
+    Task callbackTask = context.ProcessCallbacksAsync();
+
+    try
+    {
+        return await service.ScanLibraryAsync(
+            folderPath,
+            sourceId,
+            metadataReader,
+            progress: progress);
+    }
+    finally
+    {
+        context.Complete();
+
+        await callbackTask;
+    }
 }
 
 public sealed class AsyncDemoMetadataReader : IMetadataReader
