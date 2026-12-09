@@ -11,8 +11,12 @@ namespace KaraokeCodingChallenges.LibraryScanner
                 ".cdg"
             };
 
-        public List<string> Scan(string? folderPath)
+        public List<string> Scan(
+            string? folderPath, 
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             List<string> supportedFiles = [];
 
             if (!Directory.Exists(folderPath))
@@ -20,13 +24,15 @@ namespace KaraokeCodingChallenges.LibraryScanner
                 return supportedFiles;
             }
 
-            string[] files = Directory.GetFiles(
+            IEnumerable<string> files = Directory.EnumerateFiles(
                 folderPath,
                 "*",
                 SearchOption.AllDirectories);
 
             foreach (string file in files)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 string extension = Path.GetExtension(file);
 
                 if (SupportedExtensions.Contains(extension))
@@ -35,13 +41,16 @@ namespace KaraokeCodingChallenges.LibraryScanner
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+
             return supportedFiles;
         }
 
-        public Task<List<string>> ScanAsync(string? folderPath)
+        public Task<List<string>> ScanAsync(
+            string? folderPath,
+            CancellationToken cancellationToken = default)
         {
-
-            return Task.Run(() => Scan(folderPath));
+            return Task.Run(() => Scan(folderPath, cancellationToken), cancellationToken);
         }
 
         internal Dictionary<string, int> CountByExtension(List<string> files)
