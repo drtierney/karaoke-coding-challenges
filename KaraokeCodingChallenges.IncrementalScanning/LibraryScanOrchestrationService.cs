@@ -36,25 +36,39 @@ public class LibraryScanOrchestrationService
     public LibraryReconciliationResult Reconcile(
         long sourceId,
         IReadOnlyCollection<string> scannedPaths,
-        bool discoveryCompletedSuccessfully)
+        bool discoveryCompletedSuccessfully,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         IReadOnlyList<MediaTrackRecord> storedTracks = _repository.GetBySourceId(sourceId);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (!discoveryCompletedSuccessfully)
         {
-            return _reconciliationService.Reconcile(
-                sourceId,
-                storedTracks,
-                scannedPaths,
-                scanCompletedSuccessfully: false);
+            LibraryReconciliationResult incompleteResult =
+                _reconciliationService.Reconcile(
+                    sourceId,
+                    storedTracks,
+                    scannedPaths,
+                    scanCompletedSuccessfully: false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return incompleteResult;
         }
 
         HashSet<string> storedPaths = new(storedTracks.Select(track => track.FilePath), StringComparer.OrdinalIgnoreCase);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         List<FileFingerprint> newFiles = [];
 
         foreach (string path in scannedPaths)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (storedPaths.Contains(path))
             {
                 continue;
@@ -65,12 +79,16 @@ public class LibraryScanOrchestrationService
             newFiles.Add(fingerprint);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         LibraryReconciliationResult result = _reconciliationService.Reconcile(
             sourceId,
             storedTracks,
             scannedPaths,
             scanCompletedSuccessfully: true,
             newFiles: newFiles);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         _reconciliationPersistenceService.Apply(result);
 
@@ -84,8 +102,11 @@ public class LibraryScanOrchestrationService
             bool discoveryCompletedSuccessfully,
             IMetadataReader metadataReader,
             bool isKaraoke = false,
-            IProgress<ScanProgress>? progress = null)
+            IProgress<ScanProgress>? progress = null,
+            CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!discoveryCompletedSuccessfully)
         {
             throw new InvalidOperationException("Cannot process a library when filesystem discovery is incomplete.");
@@ -95,11 +116,15 @@ public class LibraryScanOrchestrationService
 
         foreach (string path in scannedPaths)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!isKaraoke || string.Equals(Path.GetExtension(path), ".mp3", StringComparison.OrdinalIgnoreCase))
             {
                 audioPaths.Add(path);
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         Dictionary<string, string> cdgPathsByMp3 = new(StringComparer.OrdinalIgnoreCase);
 
@@ -109,11 +134,17 @@ public class LibraryScanOrchestrationService
 
             pairingService.PairFiles(scannedPaths);
 
+            cancellationToken.ThrowIfCancellationRequested();
+
             foreach (KaraokeFilePair pair in pairingService.MatchedPairs)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 cdgPathsByMp3[pair.Mp3FilePath] = pair.CdgFilePath;
             }
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(new ScanProgress
         {
@@ -123,10 +154,15 @@ public class LibraryScanOrchestrationService
             CurrentFilePath = null
         });
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         LibraryReconciliationResult reconciliation = Reconcile(
             sourceId,
             audioPaths,
-            discoveryCompletedSuccessfully);
+            discoveryCompletedSuccessfully,
+            cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         IncrementalScanSummary scan = _incrementalScanService.ProcessFiles(
             audioPaths,
@@ -134,7 +170,10 @@ public class LibraryScanOrchestrationService
             metadataReader,
             isKaraoke,
             cdgPathsByMp3,
-            progress);
+            progress,
+            cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (isKaraoke)
         {
@@ -146,8 +185,12 @@ public class LibraryScanOrchestrationService
                 CurrentFilePath = null
             });
 
-            SynchronizeCdgRelationships(sourceId, scannedPaths);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            SynchronizeCdgRelationships(sourceId, scannedPaths, cancellationToken);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         progress?.Report(new ScanProgress
         {
@@ -166,7 +209,8 @@ public class LibraryScanOrchestrationService
         bool discoveryCompletedSuccessfully,
         IMetadataReader metadataReader,
         bool isKaraoke = false,
-        IProgress<ScanProgress>? progress = null)
+        IProgress<ScanProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
         return Task.Run(() => ProcessLibrary(
             sourceId,
@@ -174,20 +218,30 @@ public class LibraryScanOrchestrationService
             discoveryCompletedSuccessfully,
             metadataReader,
             isKaraoke,
-            progress));
+            progress, 
+            cancellationToken), cancellationToken);
     }
 
     private void SynchronizeCdgRelationships(
         long sourceId,
-        IReadOnlyCollection<string> scannedPaths)
+        IReadOnlyCollection<string> scannedPaths,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         KaraokeFilePairingService karaokeFilePairingService = new();
 
         karaokeFilePairingService.PairFiles(scannedPaths);
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (KaraokeFilePair pair in karaokeFilePairingService.MatchedPairs)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             MediaTrackRecord? track = _repository.GetByFilePath(pair.Mp3FilePath);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (track is null || track.SourceId != sourceId || !track.IsAvailable)
             {
@@ -195,6 +249,8 @@ public class LibraryScanOrchestrationService
             }
 
             string? existingCdgPath = _karaokeFileRepository.GetByTrackId(track.Id);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (string.Equals(existingCdgPath, pair.CdgFilePath, StringComparison.OrdinalIgnoreCase))
             {
@@ -207,7 +263,11 @@ public class LibraryScanOrchestrationService
 
         foreach (string path in karaokeFilePairingService.UnmatchedMp3Files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             MediaTrackRecord? track = _repository.GetByFilePath(path);
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (track is null || track.SourceId != sourceId || !track.IsAvailable)
             {
@@ -216,5 +276,7 @@ public class LibraryScanOrchestrationService
 
             _karaokeFileRepository.DeleteByTrackId(track.Id);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 }

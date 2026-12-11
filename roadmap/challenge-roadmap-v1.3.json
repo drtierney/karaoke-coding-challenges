@@ -908,16 +908,24 @@
             "category": "Async",
             "concepts": [
                 "CancellationToken",
+                "CancellationTokenSource",
                 "cooperative cancellation",
-                "cleanup"
+                "cleanup",
+                "cancellation token propagation",
+                "cancellation checkpoints",
+                "OperationCanceledException",
+                "cancellation-aware progress reporting",
+                "database consistency",
+                "deterministic cancellation testing",
+                "incremental scan recovery"
             ],
             "buildsOn": [
                 45,
                 46
             ],
             "outcome": "Allow long-running scans to be cancelled safely.",
-            "status": "Planned",
-            "notes": null
+            "status": "Completed",
+            "notes": "Introduced optional cancellation tokens throughout synchronous and asynchronous filesystem discovery, individual and batch incremental processing, library reconciliation, asynchronous orchestration, and CDG companion synchronisation. Replaced Directory.GetFiles() with Directory.EnumerateFiles() to support cancellation checkpoints during discovery. Extended progress reporting to exclude files interrupted by cancellation and established a final cancellation boundary before reporting completion. Preserved previously committed reconciliation changes, track persistence operations, and CDG relationship updates. Extended the Async Library Scanner demo with SynchronousScanProgress for deterministic cancellation after the first new track is persisted, followed by recovery using a fresh CancellationTokenSource. Verified that previously completed files are skipped without repeating metadata extraction. Added 40 automated tests across the LibraryScanner and IncrementalScanning test projects. Verified 7 passing LibraryScanner tests, 142 passing IncrementalScanning tests, and 493 passing solution tests with no failures or skipped tests on .NET 10. All five demonstration scenarios executed successfully. Cancellation remains cooperative and does not forcibly interrupt active synchronous operations or return partial scan summaries. Graphical user-controlled cancellation remains a future integration task."
         },
         {
             "number": 48,

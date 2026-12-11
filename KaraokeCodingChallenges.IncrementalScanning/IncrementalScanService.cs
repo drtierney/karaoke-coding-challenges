@@ -83,13 +83,18 @@ public class IncrementalScanService
     }
 
     private MediaScanResult ProcessChangedFile(
-    FileFingerprint fingerprint,
-    long sourceId,
-    IMetadataReader metadataReader,
-    bool isKaraoke,
-    string? cdgFilePath)
+        FileFingerprint fingerprint,
+        long sourceId,
+        IMetadataReader metadataReader,
+        bool isKaraoke,
+        string? cdgFilePath,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         MediaScanResult scanResult = MediaScannerService.ScanFile(fingerprint.FilePath, metadataReader);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (!scanResult.IsSuccess || scanResult.Metadata is null)
         {
@@ -98,8 +103,13 @@ public class IncrementalScanService
 
         FileFingerprint latestFingerprint = fingerprintProvider.GetFingerprint(fingerprint.FilePath);
 
-        if (changeDetector.DetectChange(latestFingerprint, fingerprint)
-            != FileChangeStatus.Unchanged)
+        FileChangeStatus status = changeDetector.DetectChange(
+            latestFingerprint,
+            fingerprint);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (status != FileChangeStatus.Unchanged)
         {
             return scanResult with
             {
@@ -141,11 +151,18 @@ public class IncrementalScanService
         long sourceId,
         IMetadataReader metadataReader,
         bool isKaraoke = false,
-        string? cdgFilePath = null)
+        string? cdgFilePath = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         FileFingerprint fingerprint = fingerprintProvider.GetFingerprint(filePath);
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         FileChangeStatus status = CheckFingerprint(fingerprint);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (status == FileChangeStatus.Unchanged)
         {
@@ -157,7 +174,8 @@ public class IncrementalScanService
             sourceId,
             metadataReader,
             isKaraoke,
-            cdgFilePath);
+            cdgFilePath,
+            cancellationToken);
     }
 
     public IncrementalScanSummary ProcessFiles(
@@ -166,11 +184,17 @@ public class IncrementalScanService
         IMetadataReader metadataReader,
         bool isKaraoke = false,
         IReadOnlyDictionary<string, string>? cdgPathsByMp3 = null,
-        IProgress<ScanProgress>? progress = null)
+        IProgress<ScanProgress>? progress = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         IncrementalScanSummary summary = new IncrementalScanSummary();
 
         List<string> files = filePaths.ToList();
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         int totalFiles = files.Count;
 
         progress?.Report(new ScanProgress
@@ -183,7 +207,9 @@ public class IncrementalScanService
 
         foreach (string filePath in files)
         {
-            summary.Total++;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            bool fileProcessed = false;
 
             try
             {
@@ -196,11 +222,16 @@ public class IncrementalScanService
 
                 FileFingerprint fingerprint = fingerprintProvider.GetFingerprint(filePath);
 
+                cancellationToken.ThrowIfCancellationRequested();
+
                 FileChangeStatus status = CheckFingerprint(fingerprint);
+
+                cancellationToken.ThrowIfCancellationRequested();
 
                 if (status == FileChangeStatus.Unchanged)
                 {
                     summary.Skipped++;
+                    fileProcessed = true;
                     continue;
                 }
 
@@ -209,11 +240,13 @@ public class IncrementalScanService
                     sourceId,
                     metadataReader,
                     isKaraoke,
-                    cdgFilePath);
+                    cdgFilePath,
+                    cancellationToken);
 
                 if (!result.IsSuccess || result.Metadata is null)
                 {
                     summary.Failed++;
+                    fileProcessed = true;
                     continue;
                 }
 
@@ -225,37 +258,48 @@ public class IncrementalScanService
                 {
                     summary.Updated++;
                 }
+
+                fileProcessed = true;
             }
             catch (FileNotFoundException)
             {
                 summary.Failed++;
+                fileProcessed = true;
             }
             catch (DirectoryNotFoundException)
             {
                 summary.Failed++;
+                fileProcessed = true;
             }
             catch (UnauthorizedAccessException)
             {
                 summary.Failed++;
+                fileProcessed = true;
             }
             catch (IOException)
             {
                 summary.Failed++;
+                fileProcessed = true;
             }
             finally
             {
-                progress?.Report(new ScanProgress
+                if (fileProcessed)
                 {
-                    Stage = ScanStage.Processing,
-                    TotalFiles = totalFiles,
-                    ProcessedFiles = summary.Total,
-                    CurrentFilePath = filePath
-                });
+                    summary.Total++;
+
+                    progress?.Report(new ScanProgress
+                    {
+                        Stage = ScanStage.Processing,
+                        TotalFiles = totalFiles,
+                        ProcessedFiles = summary.Total,
+                        CurrentFilePath = filePath
+                    });
+                }
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         return summary;
     }
-
-
 }

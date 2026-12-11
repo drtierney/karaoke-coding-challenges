@@ -17,6 +17,7 @@ The challenges build on one another over time, starting with core C# concepts an
 - Exception handling
 - Asynchronous programming with `Task` and `async`/`await`
 - Strongly typed progress reporting with `IProgress<T>` and `Progress<T>`
+- Cooperative cancellation with `CancellationToken` and `CancellationTokenSource`
 - Unit and integration testing with xUnit
 - JSON serialization and persistence
 - Playlists and playback state
@@ -28,31 +29,39 @@ Milestone challenges periodically bring several earlier components together into
 
 ## Current Progress
 
-The challenge series has completed **Challenge 046 – Scan Progress Reporting**, the second challenge in the Application Architecture phase.
+The challenge series has completed **Challenge 047 – Cancellation Support**, the third challenge in the Application Architecture phase.
 
-Challenge 046 extends the asynchronous library scanning workflow with strongly typed progress notifications using `IProgress<ScanProgress>` and `Progress<ScanProgress>`.
+Challenge 047 introduces cooperative cancellation throughout the synchronous and asynchronous library scanning workflow using `CancellationToken` and `CancellationTokenSource`.
 
-Callers can receive scanning stage notifications, file counts, filenames and calculated processing percentages without introducing dependencies on a specific presentation framework.
+Cancellation tokens are propagated through filesystem discovery, incremental file processing, library reconciliation, asynchronous orchestration and MP3+CDG companion synchronisation.
 
-The implementation builds upon **Challenge 045 – Async Library Scanner**, which introduced asynchronous file discovery and library processing using `Task.Run()`, `Task`, and `async`/`await`.
+The implementation observes cancellation at explicit checkpoints, preserving previously committed database changes and preventing incomplete discovery results from triggering incorrect missing-track reconciliation.
 
-The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates progress reporting across three scanning scenarios:
+Cancelled scans can be restarted using a fresh cancellation token. Existing filesystem fingerprints allow previously completed files to be skipped without repeating metadata extraction.
+
+The implementation builds upon **Challenge 046 – Scan Progress Reporting**, which introduced strongly typed progress notifications using `IProgress<ScanProgress>` and `Progress<ScanProgress>`, and **Challenge 045 – Async Library Scanner**, which introduced asynchronous file discovery and library processing using `Task.Run()`, `Task`, and `async`/`await`.
+
+The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates five scanning scenarios:
 
 - Initial discovery and persistence of two media tracks.
 - Skipping unchanged files without repeating metadata extraction.
 - Missing-track reconciliation while preserving existing SQLite records.
+- Cooperative cancellation after successfully persisting a new track.
+- Restarting a cancelled scan and processing outstanding files without repeating completed metadata extraction.
 
-The demo uses a dedicated sequential synchronization context to display progress notifications in reporting order before presenting scan statistics.
+The demo uses a dedicated sequential synchronization context to display progress notifications in reporting order during normal scanning scenarios and a synchronous progress reporter to demonstrate deterministic cancellation.
 
 The underlying scanning architecture builds upon **Challenge 044 – Persistent Library Milestone**, which integrated SQLite persistence, incremental scanning, library reconciliation, and MP3+CDG companion-file management into a complete workflow.
 
 The [Persistent Library Milestone demo](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) continues to demonstrate seven scanning scenarios, including metadata updates, karaoke companion synchronisation, missing-file reconciliation, and track restoration.
 
-Challenge 046 introduces 25 additional automated tests covering percentage calculations, incremental file progress, orchestration stages and asynchronous progress forwarding.
+Challenge 047 introduces 40 additional automated tests covering filesystem discovery cancellation, individual and batch file processing, cancellation-aware progress reporting, reconciliation, CDG companion synchronisation and end-to-end asynchronous cancellation and recovery.
 
-The latest full solution validation completed successfully with **453 passing tests**, no failures, and no skipped tests.
+The latest full solution validation completed successfully with **493 passing tests**, no failures, and no skipped tests.
 
-The next planned challenge is **Challenge 047 – Cancellation Support**, introducing user-controlled cancellation of asynchronous library scanning using cancellation tokens.
+All five asynchronous scanning demonstration scenarios were also executed successfully.
+
+The next planned challenge is **Challenge 048 – Application Events & Delegates**.
 
 The challenge table below shows the completed challenges and the currently planned roadmap. More detailed information, including concepts, dependencies, expected outcomes, and notes, is available in the [roadmap](roadmap/README.md).
 
@@ -133,7 +142,7 @@ Individual challenge READMEs contain additional information about their implemen
 | 044 | [Persistent Library Milestone](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) | ☑ Completed |
 | 045 | [Async Library Scanner](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) | ☑ Completed |
 | 046 | [Scan Progress Reporting](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-046---scan-progress-reporting) | ☑ Completed |
-| 047 | Cancellation Support | ☐ Planned |
+| 047 | [Cancellation Support](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-047---cancellation-support) | ☑ Completed |
 | 048 | Application Events & Delegates | ☐ Planned |
 | 049 | Service Interfaces | ☐ Planned |
 | 050 | Dependency Injection | ☐ Planned |

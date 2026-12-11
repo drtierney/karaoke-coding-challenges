@@ -1,10 +1,12 @@
-# Challenges 040–042, 044–046 - Incremental Library Scanning and Integration
+# Challenges 040–042, 044–047 - Incremental Library Scanning and Integration
 
 Introduces incremental media library scanning, reconciliation and event-driven library updates using filesystem fingerprints and SQLite persistence.
 
 Challenge 040 avoids unnecessary metadata extraction for unchanged files. Challenge 041 reconciles persisted records against completed filesystem discoveries. Challenge 042 extends these capabilities with `FileSystemWatcher` notifications, debouncing and automatic SQLite updates when supported media files change.
 
 Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Challenge 045 introduces asynchronous scanning and orchestration entry points using `Task.Run()` and `async`/`await`. Challenge 046 introduces strongly typed scan progress reporting using `IProgress<ScanProgress>`, allowing callers to receive scanning stage notifications, file counts and processing percentages throughout the asynchronous library scanning workflow.
+
+Challenge 047 introduces cooperative cancellation throughout file discovery, incremental processing, reconciliation and karaoke companion synchronisation, preserving previously committed database changes and supporting recovery through subsequent library scans.
 
 ## Concepts Practised
 
@@ -30,6 +32,16 @@ Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Chal
 - Optional progress reporting
 - Separation of scanning logic and presentation
 - Progress reporting through asynchronous service layers
+- `CancellationToken` and `CancellationTokenSource`
+- Cooperative cancellation
+- Cancellation token propagation
+- Optional cancellation parameters
+- Cancellation checkpoints
+- Cancellation-aware progress reporting
+- Handling `OperationCanceledException`
+- Preserving committed database operations
+- Recovery through incremental scanning
+- Deterministic cancellation testing
 
 ## Challenge 040 - Incremental Library Scanning
 
@@ -355,7 +367,7 @@ Concurrent scans using shared service instances are not guaranteed to be safe.
 
 Directory existence checks do not guarantee that filesystem discovery will complete successfully if the directory becomes inaccessible during scanning.
 
-Progress reporting is introduced in Challenge 046. Cancellation support is deferred to Challenge 047.
+Progress reporting is introduced in Challenge 046, followed by cooperative cancellation support in Challenge 047.
 
 ### Demonstration
 
@@ -389,7 +401,7 @@ The `ScanProgress` model provides a strongly typed representation of each progre
 |---|---|---|
 | `Stage` | `ScanStage` | Current scanning stage |
 | `TotalFiles` | `int` | Total number of files selected for processing |
-| `ProcessedFiles` | `int` | Number of files attempted |
+| `ProcessedFiles` | `int` | Number of files whose processing has finished |
 | `CurrentFilePath` | `string?` | File associated with the current progress notification |
 | `PercentageComplete` | `double` | Calculated file processing percentage |
 
@@ -422,19 +434,23 @@ The parameter defaults to `null`, allowing existing callers to continue using th
 
 An initial processing notification is reported before entering the file processing loop.
 
-Subsequent notifications are reported from a `finally` block after each file attempt. This ensures progress reporting also occurs when files are skipped or encounter handled failures.
+Subsequent notifications are reported from a `finally` block when an individual file has finished processing. This ensures progress reporting also occurs when files are skipped or encounter handled failures.
 
 Files contributing towards processing progress include:
 
-- Newly discovered files.
-- Modified files.
+- Newly discovered files that have been successfully processed.
+- Modified files that have been successfully processed.
 - Unchanged files.
 - Files that fail metadata extraction.
 - Files that encounter handled filesystem exceptions.
 
+Challenge 047 introduces a per-file completion flag to distinguish completed processing from processing interrupted by cancellation.
+
 The existing `IncrementalScanSummary.Total` property provides the processed-file counter.
 
-Processing progress represents attempted files rather than successfully persisted tracks.
+Files interrupted by cancellation before processing finishes do not increment the processed-file counter and do not generate a completed-file progress notification.
+
+Processing progress represents completed file attempts rather than successfully persisted tracks.
 
 ### Orchestration Progress
 
@@ -525,10 +541,9 @@ Following Challenge 046, the IncrementalScanning test project contains 106 passi
 ### Scope and Limitations
 
 - Discovery reports its current stage without individual file discovery percentages.
-- Processing percentages represent file attempts rather than elapsed time or estimated remaining duration.
+- Processing percentages represent completed file attempts rather than elapsed time or estimated remaining duration.
 - A processing percentage of 100% does not necessarily indicate that reconciliation, processing and companion synchronisation have all completed.
 - Progress reporting does not currently include throttling or notification aggregation for large libraries.
-- Cancellation support is deferred to Challenge 047.
 - Concurrent scanning using shared service instances is not guaranteed to be safe.
 
 ### Demonstration
@@ -539,6 +554,346 @@ The demo uses `Progress<ScanProgress>` with a dedicated sequential synchronizati
 
 The synchronization context remains isolated within the demonstration project.
 
+## Challenge 047 - Cancellation Support
+
+Challenge 047 introduces cooperative cancellation throughout the synchronous and asynchronous library scanning workflow.
+
+Cancellation allows a calling application to request that scanning stops without forcibly interrupting active operations or reversing previously committed database changes.
+
+The existing scanning, reconciliation, progress reporting and SQLite persistence functionality remains available.
+
+### Cancellation Token Support
+
+The scanning services accept an optional `CancellationToken` parameter that defaults to `default`.
+
+| Method | Cancellation Responsibility |
+|---|---|
+| `LibraryScannerService.Scan()` | Observe cancellation during synchronous filesystem discovery |
+| `LibraryScannerService.ScanAsync()` | Forward cancellation to asynchronous discovery |
+| `IncrementalScanService.ProcessFile()` | Observe cancellation during individual file processing |
+| `IncrementalScanService.ProcessFiles()` | Observe cancellation throughout batch processing |
+| `LibraryScanOrchestrationService.Reconcile()` | Observe cancellation before reconciliation changes are persisted |
+| `LibraryScanOrchestrationService.ProcessLibrary()` | Coordinate cancellation across library processing stages |
+| `LibraryScanOrchestrationService.ProcessLibraryAsync()` | Forward cancellation to asynchronous orchestration |
+| `AsyncLibraryScanService.ScanLibraryAsync()` | Coordinate cancellation throughout the asynchronous scanning workflow |
+
+Existing callers can omit the cancellation token and continue using the scanning services without modification.
+
+### Cooperative Cancellation
+
+The scanning services observe cancellation requests at explicit checkpoints using:
+
+```csharp
+cancellationToken.ThrowIfCancellationRequested();
+```
+
+When cancellation has been requested, this throws an `OperationCanceledException`.
+
+Cancellation is cooperative. It does not forcibly terminate a running thread or interrupt an active synchronous filesystem, metadata extraction or database operation.
+
+The calling application owns the `CancellationTokenSource` and determines when cancellation should be requested.
+
+### Cancellation Token Propagation
+
+The same cancellation token is forwarded through the scanning workflow.
+
+```mermaid
+flowchart TD
+    A[CancellationTokenSource] --> B[AsyncLibraryScanService]
+    B --> C[LibraryScannerService.ScanAsync]
+    C --> D[LibraryScannerService.Scan]
+    B --> E[LibraryScanOrchestrationService.ProcessLibraryAsync]
+    E --> F[LibraryScanOrchestrationService.ProcessLibrary]
+    F --> G[Library reconciliation]
+    F --> H[IncrementalScanService.ProcessFiles]
+    H --> I[Individual file processing]
+    F --> J[CDG relationship synchronisation]
+```
+
+Each service observes cancellation at checkpoints appropriate to its responsibilities.
+
+The asynchronous entry points also forward the cancellation token to `Task.Run()`.
+
+This allows cancellation to prevent scheduled work from starting while allowing running operations to observe cancellation through their synchronous implementations.
+
+### Filesystem Discovery Cancellation
+
+`LibraryScannerService` uses `Directory.EnumerateFiles()` instead of `Directory.GetFiles()`.
+
+Incremental enumeration allows cancellation to be observed between discovered files.
+
+Cancellation checkpoints are evaluated before directory validation, during enumeration and before returning the discovered paths.
+
+Cancelled discovery throws an exception rather than returning a partially discovered collection.
+
+The asynchronous coordinator does not proceed to reconciliation when discovery is cancelled.
+
+This protects existing database records from incorrect missing-track classification based on incomplete discovery results.
+
+### Individual File Cancellation
+
+`IncrementalScanService.ProcessFile()` accepts an optional cancellation token.
+
+Cancellation checkpoints are evaluated:
+
+- Before file processing begins.
+- After retrieving the current filesystem fingerprint.
+- After determining the file change status.
+- Before metadata extraction.
+- After metadata extraction.
+- After rechecking the filesystem fingerprint and before persistence.
+
+New and modified files are persisted only after the existing metadata and fingerprint validation requirements have been satisfied.
+
+If cancellation is observed before persistence begins, the pending track insert or update is not performed.
+
+Previously persisted records remain unchanged when a rescan is cancelled before persistence.
+
+An active persistence operation is allowed to complete rather than being forcibly interrupted.
+
+### Batch Processing Cancellation
+
+`IncrementalScanService.ProcessFiles()` forwards the cancellation token through the batch processing workflow.
+
+Cancellation checkpoints are evaluated before processing begins, after materialising the file paths, between individual files and after the processing loop.
+
+Cancellation stops outstanding file processing while preserving completed database operations.
+
+The method does not catch `OperationCanceledException` as an ordinary per-file failure.
+
+Cancellation propagates to the calling service instead of returning an incomplete `IncrementalScanSummary`.
+
+### Cancellation-Aware Progress Reporting
+
+Challenge 047 extends the existing progress reporting behaviour with a per-file completion flag.
+
+The flag identifies whether the current file has finished processing before the `finally` block updates the scan summary and reports progress.
+
+Completed file attempts include:
+
+- Successfully persisted new files.
+- Successfully updated files.
+- Unchanged files that have been skipped.
+- Files that encounter metadata extraction failures.
+- Files that encounter handled filesystem exceptions.
+
+Files interrupted by cancellation before processing finishes are not counted as processed.
+
+Previously completed progress notifications remain valid.
+
+The processing percentage therefore represents completed file attempts rather than the number of files that have merely started processing.
+
+### Reconciliation Cancellation
+
+`LibraryScanOrchestrationService.Reconcile()` observes cancellation throughout the reconciliation preparation workflow.
+
+Cancellation checkpoints are evaluated:
+
+- Before loading stored tracks.
+- After retrieving stored tracks.
+- During fingerprint collection for newly discovered paths.
+- After fingerprint collection.
+- After calculating the reconciliation result and before applying it.
+
+Cancellation observed before reconciliation persistence prevents the pending database changes from being applied.
+
+Existing track availability and stored paths remain unchanged.
+
+If reconciliation has already been committed before cancellation is observed, those completed changes are retained.
+
+Reconciliation and incremental scanning remain separate persistence phases rather than one shared transaction.
+
+### Karaoke Companion Synchronisation
+
+The orchestration service forwards cancellation into the CDG relationship synchronisation workflow.
+
+Cancellation checkpoints are evaluated around pairing operations, track lookups, existing relationship lookups and between relationship updates.
+
+Cancellation can prevent outstanding CDG relationship creation or removal.
+
+Completed relationship upserts and deletions remain committed.
+
+Track metadata and CDG relationships persisted through the existing transactional MP3+CDG workflow continue to use their established transaction boundaries.
+
+Cancellation does not introduce a separate rollback mechanism for completed transactions.
+
+A subsequent library scan can synchronise outstanding CDG relationships without extracting metadata again for unchanged MP3 files.
+
+### Asynchronous Orchestration
+
+`AsyncLibraryScanService.ScanLibraryAsync()` coordinates cancellation across discovery and processing.
+
+The coordinator:
+
+1. Checks cancellation before validating the library directory.
+2. Reports the `Discovering` stage.
+3. Checks cancellation before starting filesystem discovery.
+4. Awaits cancellable filesystem discovery.
+5. Checks cancellation before starting orchestration.
+6. Awaits cancellable reconciliation and incremental processing.
+7. Returns the reconciliation result and scan summary when the workflow completes.
+
+`LibraryScanOrchestrationService.ProcessLibrary()` checks cancellation around its major processing stages and progress notifications.
+
+For karaoke scans, cancellation is also observed before and during companion relationship synchronisation.
+
+### Completion Boundary
+
+The orchestration service evaluates its final cancellation checkpoint before reporting `ScanStage.Completed`.
+
+Once this checkpoint has been passed, the workflow returns its completed results without performing another cancellation check.
+
+A cancellation request made after this boundary does not convert a successfully completed scan into a cancelled operation.
+
+A cancelled scan does not report the `Completed` stage.
+
+A processing percentage of 100% alone does not guarantee successful workflow completion.
+
+### Cancellation and Database Consistency
+
+Cancellation preserves previously committed database changes.
+
+| Cancellation Point | Expected Behaviour |
+|---|---|
+| Before discovery | No scanning or reconciliation changes |
+| During discovery | No incomplete discovery result returned |
+| Before reconciliation persistence | Existing availability and paths preserved |
+| After reconciliation persistence | Committed reconciliation changes retained |
+| Before individual track persistence | Pending track insert or update prevented |
+| After individual track persistence | Completed track retained |
+| During CDG synchronisation | Completed relationship changes retained |
+| After the final completion boundary | Successful scan results returned |
+
+Cancellation does not roll back the entire library scan.
+
+Existing database transaction boundaries remain responsible for maintaining consistency within individual persistence operations.
+
+### Restarting a Cancelled Scan
+
+A cancelled operation does not return a partial reconciliation result or scan summary.
+
+The calling application can inspect persisted database records to determine which changes were completed.
+
+To restart scanning, the application creates a fresh `CancellationTokenSource` and invokes the existing scanning workflow again.
+
+Previously completed files are recognised through their stored filesystem fingerprints and are skipped when unchanged.
+
+Outstanding new or modified files are processed normally.
+
+Recovery therefore uses the existing incremental scanning architecture rather than requiring a separate scan checkpoint or suspended-task recovery mechanism.
+
+### Example Usage
+
+A calling application can supply both a progress reporter and a cancellation token.
+
+```csharp
+using CancellationTokenSource cancellationTokenSource = new();
+
+IProgress<ScanProgress> progress =
+    new Progress<ScanProgress>(update =>
+    {
+        Console.WriteLine(
+            $"{update.Stage}: {update.PercentageComplete:F1}%");
+    });
+
+try
+{
+    var (reconciliation, scan) =
+        await asyncLibraryScanService.ScanLibraryAsync(
+            libraryPath,
+            sourceId,
+            metadataReader,
+            progress: progress,
+            cancellationToken: cancellationTokenSource.Token);
+
+    Console.WriteLine($"Processed files: {scan.Total}");
+}
+catch (OperationCanceledException)
+    when (cancellationTokenSource.IsCancellationRequested)
+{
+    Console.WriteLine("Library scan cancelled.");
+    Console.WriteLine("Completed database changes have been retained.");
+}
+```
+
+The calling application can request cancellation by invoking `cancellationTokenSource.Cancel()` from an appropriate event or callback.
+
+A graphical application could associate this operation with a Cancel button.
+
+The scanning services remain independent of the calling application's presentation framework.
+
+### Testing
+
+Challenge 047 introduces 40 additional automated tests across the LibraryScanner and IncrementalScanning test projects.
+
+| Test Group | Tests |
+|---|---:|
+| Library scanner cancellation | 4 |
+| Individual file cancellation | 5 |
+| Batch processing cancellation | 6 |
+| Cancellation and progress reporting | 6 |
+| Reconciliation and database consistency | 6 |
+| CDG relationship synchronisation | 6 |
+| End-to-end asynchronous cancellation | 7 |
+| Total | 40 |
+
+Of these, 36 tests belong to the IncrementalScanning test project.
+
+The new IncrementalScanning cancellation test classes are:
+
+| Test Class | Tests |
+|---|---:|
+| `IncrementalScanCancellationTests` | 17 |
+| `LibraryScanOrchestrationCancellationTests` | 19 |
+| Total | 36 |
+
+Cancellation tests use deterministic cancellation triggers, synchronous progress callbacks, simulated metadata readers, repository decorators and temporary SQLite databases.
+
+Test coverage includes:
+
+- Pre-cancelled synchronous and asynchronous operations.
+- Cancellation during individual file processing.
+- Preservation of completed batch processing.
+- Accurate progress reporting following cancellation.
+- Reconciliation persistence boundaries.
+- Preservation of committed CDG relationship changes.
+- Recovery following cancelled synchronisation.
+- Asynchronous task cancellation.
+- Successful completion following late cancellation requests.
+- Restarting cancelled scans without unnecessary metadata extraction.
+
+Following Challenge 047, the IncrementalScanning test project contains 142 passing tests, and the complete solution contains 493 passing tests.
+
+### Scope and Limitations
+
+- Cancellation is cooperative and is observed at explicit checkpoints.
+- Active synchronous filesystem, metadata extraction and database operations are not forcibly interrupted.
+- Cancelled scans do not return partial scan summaries.
+- Restarting a scan performs a new discovery and reconciliation pass.
+- Cancellation is not a mechanism for rolling back previously committed database changes.
+- Cancellation during active filesystem enumeration, internal reconciliation calculations and active SQLite transactions is not directly covered by deterministic automated tests.
+- Concurrent scanning using shared service instances is not guaranteed to be safe.
+- Cancellation support applies to the library scanning workflow and does not introduce a shared cancellation mechanism for filesystem watcher operations.
+- Interactive cancellation through a graphical interface remains outside the current challenge scope.
+
+### Demonstration
+
+The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) has been extended with two additional scenarios:
+
+1. Cancel an asynchronous scan after the first new track has been successfully persisted.
+2. Restart the scan with a fresh cancellation token and process the outstanding files.
+
+The demonstration uses `SynchronousScanProgress` to request cancellation deterministically without relying on asynchronous callback timing or filesystem enumeration order.
+
+The cancelled scan preserves one newly persisted track. The restarted scan adds the two remaining new tracks and skips previously completed files.
+
+All five demonstration scenarios were executed successfully.
+
+Run from the repository root:
+
+```powershell
+dotnet run --project KaraokeCodingChallenges.AsyncLibraryScanner.Demo
+```
 
 ## Design Decisions
 
@@ -558,9 +913,23 @@ An incomplete discovery cannot safely establish which stored files are missing. 
 
 Availability and move updates are applied together within a transaction. The subsequent incremental scan is a separate phase and is not covered by that reconciliation transaction.
 
+### Cooperative Cancellation Rather Than Forced Interruption
+
+Cancellation is observed at explicit checkpoints throughout the scanning workflow. Active synchronous operations are allowed to finish before cancellation is observed at the next appropriate boundary.
+
+### Preserve Completed Work
+
+Previously committed reconciliation changes, track persistence operations and CDG relationship updates remain intact when scanning is cancelled.
+
+Cancellation stops outstanding work rather than reversing completed database operations.
+
+### Recovery Through Incremental Scanning
+
+Cancelled scans can be restarted using a fresh cancellation token. Existing filesystem fingerprints allow previously completed files to be skipped without requiring separate scan checkpoint persistence.
+
 ## Testing
 
-The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **106 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, asynchronous library processing and scan progress reporting.
+The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **142 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, asynchronous library processing, scan progress reporting and cancellation support.
 
 Test coverage includes:
 
@@ -575,10 +944,40 @@ Test coverage includes:
 - Progress notifications for successful, skipped and failed file attempts.
 - Music and karaoke scanning stage sequences.
 - Asynchronous progress forwarding and optional progress reporting.
+- Individual and batch processing cancellation.
+- Cancellation-aware progress reporting.
+- Reconciliation cancellation and database consistency.
+- CDG relationship synchronisation cancellation.
+- End-to-end asynchronous cancellation and recovery.
+- Successful completion following late cancellation requests.
 
 Temporary SQLite databases and filesystem files are used for integration tests.
 
-Following Challenge 046, the full solution contains **453 passing tests**, with no failures or skipped tests.
+### Test Count Progression
+
+| Validation Milestone | IncrementalScanning Tests | Solution Tests |
+|---|---:|---:|
+| Challenge 045 | 81 | 428 |
+| Challenge 046 | 106 | 453 |
+| Challenge 047 | 142 | 493 |
+
+Challenge 047 introduces 36 additional IncrementalScanning tests and four additional LibraryScanner tests.
+
+Following Challenge 047, the full solution contains **493 passing tests**, with no failures or skipped tests.
+
+The complete solution builds successfully using .NET 10.
+
+To run the IncrementalScanning tests:
+
+```powershell
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests
+```
+
+To run the complete solution test suite:
+
+```powershell
+dotnet test
+```
 
 See the test project README for detailed coverage and historical results from earlier challenges.
 
@@ -605,8 +1004,10 @@ See the demo README for the full example output.
 
 ## Future Improvements
 
-- Introduce user-controlled cancellation for library scanning.
+- Integrate user-controlled cancellation into a future graphical interface.
 - Measure scanning performance across larger libraries.
 - Consider progress notification throttling and aggregation.
 - Consider content hashing or confirmation for stronger moved-file identification.
 - Improve discovery diagnostics and partial-failure handling.
+- Expand deterministic cancellation testing around filesystem discovery and persistence boundaries.
+- Consider returning structured partial scan information when cancellation occurs.
