@@ -1,8 +1,8 @@
-# Challenges 002 and 045 - Karaoke Library Scanner
+# Challenges 002, 045 and 047 - Karaoke Library Scanner
 
 ## Objective
 
-Scan a directory and its subdirectories for supported music and karaoke files.
+Scan a directory and its subdirectories for supported music and karaoke files, with support for asynchronous discovery and cooperative cancellation.
 
 ## Requirements
 
@@ -13,6 +13,9 @@ Scan a directory and its subdirectories for supported music and karaoke files.
 - Store matching file paths in a collection.
 - Count supported files by extension.
 - Display the scan results.
+- Support asynchronous file discovery.
+- Support cooperative cancellation during synchronous and asynchronous discovery.
+- Preserve compatibility with existing callers.
 
 ## Concepts Practised
 
@@ -23,6 +26,11 @@ Scan a directory and its subdirectories for supported music and karaoke files.
 - String comparison
 - Filtering
 - Recursive directory scanning
+- Asynchronous programming
+- Task-based asynchronous operations
+- Lazy filesystem enumeration
+- Cooperative cancellation
+- Cancellation token propagation
 
 ## What I Learned
 
@@ -31,6 +39,11 @@ Scan a directory and its subdirectories for supported music and karaoke files.
 - Using a `HashSet` for efficient membership checks.
 - Using a dictionary to count occurrences of each file extension.
 - Using `TryGetValue()` to update dictionary values.
+- Using `Task.Run()` to offload synchronous filesystem discovery.
+- Using `Directory.EnumerateFiles()` to discover files incrementally.
+- Using optional cancellation tokens to preserve compatibility with existing callers.
+- Using `ThrowIfCancellationRequested()` to observe cancellation at appropriate checkpoints.
+- Forwarding cancellation tokens through synchronous and asynchronous methods.
 
 ## Notes
 
@@ -65,6 +78,7 @@ Files by extension:
 .mp3: 3
 .opus: 1
 .cdg: 1
+```
 
 ## Challenge 045 - Asynchronous Library Discovery
 
@@ -72,7 +86,9 @@ Challenge 045 extends the existing `LibraryScannerService` with an asynchronous 
 
 ### ScanAsync()
 
-The new `ScanAsync()` method returns a `Task<List<string>>` and uses `Task.Run()` to execute the existing `Scan()` method on a .NET ThreadPool thread.
+The `ScanAsync()` method returns a `Task<List<string>>` and uses `Task.Run()` to execute the existing `Scan()` method on a .NET ThreadPool thread.
+
+The original implementation introduced in Challenge 045 was:
 
 ```csharp
 public Task<List<string>> ScanAsync(string? folderPath)
@@ -85,6 +101,8 @@ This allows callers to await filesystem discovery without executing the synchron
 
 The existing `Scan()` method remains available, and both methods use the same file-discovery logic.
 
+Challenge 047 subsequently extends both methods with optional cancellation tokens.
+
 ### Supported Files
 
 Asynchronous discovery retains the original scanner's supported formats:
@@ -96,26 +114,180 @@ Asynchronous discovery retains the original scanner's supported formats:
 
 File extensions are matched case-insensitively, and scanning includes subdirectories.
 
-### Testing
+## Challenge 047 - Cancellation Support
+
+Challenge 047 introduces cooperative cancellation throughout the library scanning workflow.
+
+Both synchronous and asynchronous file discovery support an optional `CancellationToken`.
+
+### Updated Method Signatures
+
+```csharp
+public List<string> Scan(
+    string? folderPath,
+    CancellationToken cancellationToken = default)
+```
+
+```csharp
+public Task<List<string>> ScanAsync(
+    string? folderPath,
+    CancellationToken cancellationToken = default)
+```
+
+The cancellation token is optional, allowing existing callers to continue using both methods without modification.
+
+### Incremental Filesystem Enumeration
+
+The scanner uses `Directory.EnumerateFiles()` instead of `Directory.GetFiles()`.
+
+`Directory.GetFiles()` retrieves the complete collection of matching paths before returning control to the caller.
+
+`Directory.EnumerateFiles()` allows file paths to be retrieved incrementally, providing opportunities to observe cancellation between files during directory traversal.
+
+Supported file extensions continue to be matched case-insensitively.
+
+### Cancellation Checkpoints
+
+The synchronous scanning method checks for cancellation:
+
+- Before validating the supplied directory.
+- During filesystem enumeration.
+- After enumeration has completed and before returning the results.
+
+Cancellation is observed using:
+
+```csharp
+cancellationToken.ThrowIfCancellationRequested();
+```
+
+When cancellation is requested, an `OperationCanceledException` is thrown rather than returning a partially discovered collection.
+
+Checking cancellation before directory validation ensures that an already-cancelled operation reports cancellation consistently, even when the supplied directory is invalid or does not exist.
+
+### Asynchronous Cancellation
+
+The updated asynchronous entry point forwards the cancellation token to both `Task.Run()` and the synchronous scanning method.
+
+```csharp
+public Task<List<string>> ScanAsync(
+    string? folderPath,
+    CancellationToken cancellationToken = default)
+{
+    return Task.Run(
+        () => Scan(folderPath, cancellationToken),
+        cancellationToken);
+}
+```
+
+Passing the token to `Task.Run()` allows cancellation to prevent scheduled work from starting.
+
+Passing the same token to `Scan()` allows an active discovery operation to observe cancellation at its defined checkpoints.
+
+### Usage
+
+Synchronous discovery without cancellation:
+
+```csharp
+LibraryScannerService scanner = new();
+
+List<string> files = scanner.Scan(folderPath);
+```
+
+Asynchronous discovery without cancellation:
+
+```csharp
+LibraryScannerService scanner = new();
+
+List<string> files = await scanner.ScanAsync(folderPath);
+```
+
+Asynchronous discovery with cancellation support:
+
+```csharp
+LibraryScannerService scanner = new();
+
+using CancellationTokenSource cancellationTokenSource = new();
+
+try
+{
+    List<string> files = await scanner.ScanAsync(
+        folderPath,
+        cancellationTokenSource.Token);
+}
+catch (OperationCanceledException)
+    when (cancellationTokenSource.IsCancellationRequested)
+{
+    Console.WriteLine("File discovery cancelled.");
+}
+```
+
+The calling application can request cancellation through the token source while discovery is running.
+
+Cancellation is cooperative and does not forcibly interrupt an active filesystem operation.
+
+### Cancellation and Library Reconciliation
+
+A cancelled discovery operation does not return an incomplete collection of discovered files.
+
+This allows the higher-level asynchronous scanning workflow to stop before reconciliation begins.
+
+Preventing reconciliation after cancelled discovery protects existing database records from being incorrectly marked unavailable because their corresponding files have not yet been discovered.
+
+## Testing
 
 Challenge 045 introduces a dedicated `KaraokeCodingChallenges.LibraryScanner.Tests` project using xUnit.
 
-The three automated tests verify:
+The three original automated tests verify:
 
 - A missing directory returns an empty collection.
 - Supported file extensions are discovered while unsupported files are ignored.
 - Asynchronous discovery returns the same file paths as synchronous discovery, including files in subdirectories.
 
-### Limitations
+Challenge 047 introduces four additional tests verifying:
 
-`ScanAsync()` uses ThreadPool offloading rather than native asynchronous filesystem enumeration.
+- Synchronous discovery throws an `OperationCanceledException` when the token is already cancelled.
+- Cancellation takes precedence over invalid directory handling.
+- Asynchronous discovery returns a cancelled task when the token is already cancelled.
+- Asynchronous discovery completes normally when a non-cancelled token is supplied.
 
-The method does not currently support cancellation tokens or progress reporting.
+### Test Coverage Summary
 
-The scanner returns an empty collection for a directory that does not exist. The higher-level `AsyncLibraryScanService` separately validates the directory before starting discovery to protect persisted library records from incorrect missing-track reconciliation.
+| Challenge | Tests |
+|---|---:|
+| 045 - Asynchronous discovery | 3 |
+| 047 - Cancellation support | 4 |
+| Total | 7 |
 
-### Integration
+All seven library scanner tests passed successfully.
+
+To run the library scanner tests:
+
+```powershell
+dotnet test KaraokeCodingChallenges.LibraryScanner.Tests
+```
+
+To run the complete solution test suite:
+
+```powershell
+dotnet test
+```
+
+## Limitations
+
+- **ThreadPool offloading:** `ScanAsync()` uses ThreadPool offloading rather than native asynchronous filesystem enumeration.
+- **Cooperative cancellation:** Cancellation is observed at explicit checkpoints and does not forcibly interrupt an active filesystem operation.
+- **Partial discovery results:** Cancelled discovery throws an exception rather than returning a partially discovered collection.
+- **Progress reporting:** The library scanner does not report individual discovery progress. The higher-level orchestration workflow reports scanning stages.
+- **Filesystem access:** Additional handling of filesystem access errors remains a potential future improvement.
+- **Missing directories:** The scanner returns an empty collection for a directory that does not exist when cancellation has not been requested.
+- **Cancellation testing:** Cancellation during active filesystem enumeration is not directly covered by deterministic automated tests.
+
+The higher-level `AsyncLibraryScanService` separately validates the directory before starting discovery to protect persisted library records from incorrect missing-track reconciliation.
+
+## Integration
 
 `AsyncLibraryScanService` uses `ScanAsync()` to discover supported media files before passing the results to `LibraryScanOrchestrationService.ProcessLibraryAsync()`.
 
-The complete asynchronous workflow is demonstrated in [Challenge 045 – Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md).
+The same optional cancellation token is forwarded through the complete scanning workflow.
+
+The asynchronous discovery, progress reporting, cancellation and recovery workflow is demonstrated in [Challenges 045–047 – Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md).
