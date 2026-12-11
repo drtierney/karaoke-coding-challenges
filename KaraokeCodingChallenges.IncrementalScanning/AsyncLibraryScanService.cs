@@ -23,8 +23,11 @@ public class AsyncLibraryScanService
             long sourceId,
             IMetadataReader metadataReader,
             bool isKaraoke = false,
-            IProgress<ScanProgress>? progress = null)
+            IProgress<ScanProgress>? progress = null,
+            CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Validate directory before discovery.
         if (!Directory.Exists(folderPath))
         {
@@ -39,8 +42,12 @@ public class AsyncLibraryScanService
             CurrentFilePath = null
         });
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Discover files.
-        List<string> scannedPaths = await _scanner.ScanAsync(folderPath);
+        List<string> scannedPaths = await _scanner.ScanAsync(folderPath, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Process discovered files.
 
@@ -50,7 +57,8 @@ public class AsyncLibraryScanService
             discoveryCompletedSuccessfully: true,
             metadataReader,
             isKaraoke,
-            progress);
+            progress,
+            cancellationToken);
 
         // Return the results.
         return results;
