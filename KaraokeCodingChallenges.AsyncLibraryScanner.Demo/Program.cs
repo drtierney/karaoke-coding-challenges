@@ -12,7 +12,7 @@ using KaraokeCodingChallenges.MediaLibraryDatabase.Services;
 using KaraokeCodingChallenges.MetadataReader;
 
 
-Console.WriteLine("Challenges 045-046 - Async Library Scanner Demo");
+Console.WriteLine("Challenges 045-047 - Async Library Scanner Demo");
 Console.WriteLine();
 
 string tempDirectory = Path.Combine(Path.GetTempPath(), $"karaoke-async-demo-{Guid.NewGuid():N}");
@@ -146,6 +146,150 @@ try
 
     Console.WriteLine($"Muse still stored: {museTrack is not null}");
     Console.WriteLine($"Muse marked unavailable: {museTrack is not null && !museTrack.IsAvailable}");
+
+    // Run the same asynchronous workflow again with a cancellation triggered
+    Console.WriteLine();
+    Console.WriteLine("Fourth Scan - Cancellation");
+    Console.WriteLine("--------------------------");
+
+    HashSet<string> newFilePaths = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Path.Combine(libraryPath, "Oasis.mp3"),
+        Path.Combine(libraryPath, "Blur.mp3"),
+        Path.Combine(libraryPath, "Coldplay.mp3")
+    };
+
+    foreach (string filePath in newFilePaths)
+    {
+        File.WriteAllText(filePath, "Simulated MP3 content");
+    }
+
+    using CancellationTokenSource cancellationTokenSource = new();
+
+    Action<ScanProgress> cancellationProgressHandler = progress =>
+    {
+        PrintProgress(progress);
+
+        // Check whether a new track has been successfully persisted.
+        if (progress.Stage == ScanStage.Processing &&
+            progress.CurrentFilePath is not null &&
+            newFilePaths.Contains(progress.CurrentFilePath) &&
+            trackRepository.GetByFilePath(progress.CurrentFilePath) is not null)
+        {
+            // Display the cancellation message.
+            Console.WriteLine("Requesting cancellation after first new track...");
+
+            // Request cancellation.
+            cancellationTokenSource.Cancel();
+        }
+    };
+
+    try
+    {
+        // Invoke the fourth scan.
+        await ScanWithProgressAsync(
+            asyncLibraryScanService,
+            libraryPath,
+            sourceId,
+            metadataReader,
+            cancellationToken: cancellationTokenSource.Token,
+            synchronousProgressHandler: cancellationProgressHandler);
+
+        Console.WriteLine("WARNING: Scan completed without cancellation.");
+    }
+    catch (OperationCanceledException)
+        when (cancellationTokenSource.IsCancellationRequested)
+    {
+        Console.WriteLine();
+        Console.WriteLine("Library scan cancelled.");
+        Console.WriteLine("Completed database changes have been retained.");
+    }
+
+    // Display the database state after cancellation.
+    IReadOnlyList<MediaTrackRecord> tracksAfterCancellation =
+        trackRepository.GetBySourceId(sourceId);
+
+    int newTracksPersisted = tracksAfterCancellation.Count(
+        track => newFilePaths.Contains(track.FilePath));
+
+    int newTracksRemaining = newFilePaths.Count - newTracksPersisted;
+
+    Console.WriteLine();
+    Console.WriteLine($"Metadata reads:       {metadataReader.ReadCount}");
+    Console.WriteLine($"Stored tracks:        {tracksAfterCancellation.Count}");
+    Console.WriteLine($"Available tracks:     {tracksAfterCancellation.Count(t => t.IsAvailable)}");
+    Console.WriteLine($"Unavailable tracks:   {tracksAfterCancellation.Count(t => !t.IsAvailable)}");
+    Console.WriteLine($"New tracks persisted: {newTracksPersisted}");
+    Console.WriteLine($"New tracks remaining: {newTracksRemaining}");
+
+    Console.WriteLine();
+    Console.WriteLine("Stored tracks:");
+
+    foreach (MediaTrackRecord track in tracksAfterCancellation)
+    {
+        string availability = track.IsAvailable
+            ? "Available"
+            : "Unavailable";
+
+        Console.WriteLine(
+            $"{Path.GetFileName(track.FilePath)} - {availability}");
+    }
+
+    // Restart the scan following cancellation.
+    Console.WriteLine();
+    Console.WriteLine("Fifth Scan - Restart After Cancellation");
+    Console.WriteLine("---------------------------------------");
+
+    using CancellationTokenSource restartTokenSource = new();
+
+    // Record the metadata read count before restarting.
+    int metadataReadsBeforeRestart = metadataReader.ReadCount;
+
+    // Restart the asynchronous scanning workflow.
+    var (fifthReconciliation, fifthScan) =
+        await ScanWithProgressAsync(
+            asyncLibraryScanService,
+            libraryPath,
+            sourceId,
+            metadataReader,
+            cancellationToken: restartTokenSource.Token);
+
+    // Display the scan results.
+    PrintStatistics(fifthReconciliation, fifthScan);
+
+    // Retrieve the final database state.
+    IReadOnlyList<MediaTrackRecord> tracksAfterRestart =
+        trackRepository.GetBySourceId(sourceId);
+
+    int newTracksPersistedAfterRestart = tracksAfterRestart.Count(
+        track => newFilePaths.Contains(track.FilePath));
+
+    int newTracksRemainingAfterRestart =
+        newFilePaths.Count - newTracksPersistedAfterRestart;
+
+    // Display the final statistics.
+    Console.WriteLine();
+    Console.WriteLine($"Metadata reads:       {metadataReader.ReadCount}");
+    Console.WriteLine($"Additional reads:     {metadataReader.ReadCount - metadataReadsBeforeRestart}");
+    Console.WriteLine($"Stored tracks:        {tracksAfterRestart.Count}");
+    Console.WriteLine($"Available tracks:     {tracksAfterRestart.Count(t => t.IsAvailable)}");
+    Console.WriteLine($"Unavailable tracks:   {tracksAfterRestart.Count(t => !t.IsAvailable)}");
+    Console.WriteLine($"New tracks persisted: {newTracksPersistedAfterRestart}");
+    Console.WriteLine($"New tracks remaining: {newTracksRemainingAfterRestart}");
+
+    // Display individual track availability.
+    Console.WriteLine();
+    Console.WriteLine("Stored tracks:");
+
+    foreach (MediaTrackRecord track in tracksAfterRestart)
+    {
+        string availability = track.IsAvailable
+            ? "Available"
+            : "Unavailable";
+
+        Console.WriteLine(
+            $"{Path.GetFileName(track.FilePath)} - {availability}");
+    }
 }
 finally
 {
@@ -154,6 +298,8 @@ finally
         Directory.Delete(tempDirectory, recursive: true);
     }
 }
+
+
 
 void PrintStatistics(
     LibraryReconciliationResult reconciliation,
@@ -209,8 +355,23 @@ async Task<(LibraryReconciliationResult Reconciliation,
         AsyncLibraryScanService service,
         string folderPath,
         long sourceId,
-        IMetadataReader metadataReader)
+        IMetadataReader metadataReader,
+        CancellationToken cancellationToken = default,
+        Action<ScanProgress>? synchronousProgressHandler = null)
 {
+    if (synchronousProgressHandler is not null)
+    {
+        IProgress<ScanProgress> synchronousProgress =
+            new SynchronousScanProgress(synchronousProgressHandler);
+
+        return await service.ScanLibraryAsync(
+            folderPath,
+            sourceId,
+            metadataReader,
+            progress: synchronousProgress,
+            cancellationToken: cancellationToken);
+    }
+
     SequentialProgressSynchronizationContext context = new();
 
     SynchronizationContext? originalContext =
@@ -237,7 +398,8 @@ async Task<(LibraryReconciliationResult Reconciliation,
             folderPath,
             sourceId,
             metadataReader,
-            progress: progress);
+            progress: progress,
+            cancellationToken: cancellationToken);
     }
     finally
     {
