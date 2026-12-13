@@ -1,7 +1,177 @@
+# EditorConfig for C# Karaoke Coding Challenges
+# Defines repository-wide formatting, code style and naming conventions.
+# https://editorconfig.org/
+
 root = true
 
-[*]
-insert_final_newline = true
+# -----------------------------------------------------------------------------
+# Repository-wide defaults
+# -----------------------------------------------------------------------------
 
-[*.{cs,csproj,json,md,slnx}]
+[*]
 charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Line endings are managed by Git through .gitattributes.
+
+# -----------------------------------------------------------------------------
+# C# formatting and code style
+# -----------------------------------------------------------------------------
+
+[*.cs]
+
+# Braces and newlines
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+
+# Namespace declarations
+csharp_style_namespace_declarations = file_scoped:suggestion
+
+# Type declaration preferences
+csharp_style_var_for_built_in_types = false:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_style_var_elsewhere = false:suggestion
+
+# Using directives
+dotnet_sort_system_directives_first = true
+dotnet_separate_import_directive_groups = false
+csharp_using_directive_placement = outside_namespace:suggestion
+
+# -----------------------------------------------------------------------------
+# C# naming conventions
+# -----------------------------------------------------------------------------
+
+# Naming styles
+
+dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+
+dotnet_naming_style.camel_case_style.capitalization = camel_case
+
+dotnet_naming_style.interface_prefix_style.required_prefix = I
+dotnet_naming_style.interface_prefix_style.capitalization = pascal_case
+
+dotnet_naming_style.private_field_style.required_prefix = _
+dotnet_naming_style.private_field_style.capitalization = camel_case
+
+dotnet_naming_style.private_static_field_style.required_prefix = s_
+dotnet_naming_style.private_static_field_style.capitalization = camel_case
+
+dotnet_naming_style.async_method_style.required_suffix = Async
+dotnet_naming_style.async_method_style.capitalization = pascal_case
+
+# Naming symbol groups
+
+dotnet_naming_symbols.types.applicable_kinds = class, struct, enum, delegate
+dotnet_naming_symbols.types.applicable_accessibilities = *
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+
+dotnet_naming_symbols.members.applicable_kinds = method, property, event
+dotnet_naming_symbols.members.applicable_accessibilities = *
+
+dotnet_naming_symbols.parameters_and_locals.applicable_kinds = parameter, local
+dotnet_naming_symbols.parameters_and_locals.applicable_accessibilities = *
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+dotnet_naming_symbols.private_static_fields.applicable_kinds = field
+dotnet_naming_symbols.private_static_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_static_fields.required_modifiers = static
+
+dotnet_naming_symbols.constant_fields.applicable_kinds = field
+dotnet_naming_symbols.constant_fields.applicable_accessibilities = *
+dotnet_naming_symbols.constant_fields.required_modifiers = const
+
+dotnet_naming_symbols.private_constant_fields.applicable_kinds = field
+dotnet_naming_symbols.private_constant_fields.applicable_accessibilities = private
+dotnet_naming_symbols.private_constant_fields.required_modifiers = const
+
+dotnet_naming_symbols.local_constants.applicable_kinds = local
+dotnet_naming_symbols.local_constants.applicable_accessibilities = *
+dotnet_naming_symbols.local_constants.required_modifiers = const
+
+# Matches methods declared with the async modifier, not all awaitable methods.
+dotnet_naming_symbols.async_methods.applicable_kinds = method
+dotnet_naming_symbols.async_methods.applicable_accessibilities = *
+dotnet_naming_symbols.async_methods.required_modifiers = async
+
+# Naming rules
+# Naming violations are reported as suggestions rather than warnings or errors.
+
+dotnet_naming_rule.types_must_be_pascal_case.symbols = types
+dotnet_naming_rule.types_must_be_pascal_case.style = pascal_case_style
+dotnet_naming_rule.types_must_be_pascal_case.severity = suggestion
+
+dotnet_naming_rule.interfaces_must_have_prefix.symbols = interfaces
+dotnet_naming_rule.interfaces_must_have_prefix.style = interface_prefix_style
+dotnet_naming_rule.interfaces_must_have_prefix.severity = suggestion
+
+dotnet_naming_rule.members_must_be_pascal_case.symbols = members
+dotnet_naming_rule.members_must_be_pascal_case.style = pascal_case_style
+dotnet_naming_rule.members_must_be_pascal_case.severity = suggestion
+
+dotnet_naming_rule.parameters_and_locals_must_be_camel_case.symbols = parameters_and_locals
+dotnet_naming_rule.parameters_and_locals_must_be_camel_case.style = camel_case_style
+dotnet_naming_rule.parameters_and_locals_must_be_camel_case.severity = suggestion
+
+dotnet_naming_rule.private_fields_must_be_camel_case_with_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_must_be_camel_case_with_underscore.style = private_field_style
+dotnet_naming_rule.private_fields_must_be_camel_case_with_underscore.severity = suggestion
+
+dotnet_naming_rule.private_static_fields_must_have_prefix.symbols = private_static_fields
+dotnet_naming_rule.private_static_fields_must_have_prefix.style = private_static_field_style
+dotnet_naming_rule.private_static_fields_must_have_prefix.severity = suggestion
+
+dotnet_naming_rule.constant_fields_must_be_pascal_case.symbols = constant_fields
+dotnet_naming_rule.constant_fields_must_be_pascal_case.style = pascal_case_style
+dotnet_naming_rule.constant_fields_must_be_pascal_case.severity = suggestion
+
+dotnet_naming_rule.private_constant_fields_must_be_pascal_case.symbols = private_constant_fields
+dotnet_naming_rule.private_constant_fields_must_be_pascal_case.style = pascal_case_style
+dotnet_naming_rule.private_constant_fields_must_be_pascal_case.severity = suggestion
+
+dotnet_naming_rule.local_constants_must_be_pascal_case.symbols = local_constants
+dotnet_naming_rule.local_constants_must_be_pascal_case.style = pascal_case_style
+dotnet_naming_rule.local_constants_must_be_pascal_case.severity = suggestion
+
+dotnet_naming_rule.async_methods_must_have_suffix.symbols = async_methods
+dotnet_naming_rule.async_methods_must_have_suffix.style = async_method_style
+dotnet_naming_rule.async_methods_must_have_suffix.severity = suggestion
+
+# -----------------------------------------------------------------------------
+# XML and MSBuild files
+# -----------------------------------------------------------------------------
+
+[*.{xml,csproj,slnx,props,targets}]
+indent_size = 2
+
+# -----------------------------------------------------------------------------
+# JSON files
+# -----------------------------------------------------------------------------
+
+[*.json]
+indent_size = 2
+
+# -----------------------------------------------------------------------------
+# YAML files
+# -----------------------------------------------------------------------------
+
+[*.{yml,yaml}]
+indent_size = 2
+
+# -----------------------------------------------------------------------------
+# Markdown files
+# -----------------------------------------------------------------------------
+
+[*.md]
+indent_size = unset
+
+# Preserve trailing whitespace used for Markdown hard line breaks.
+trim_trailing_whitespace = false

@@ -105,9 +105,16 @@ Individual challenge READMEs contain additional information about their implemen
 
 ## Development Conventions
 
-The repository follows shared development and naming conventions across both coding challenges and technical maintenance activities.
+The repository follows shared development, formatting and naming
+conventions across both coding challenges and technical maintenance
+activities.
 
-See [Repository Development Conventions](CONTRIBUTING.md) for guidance on issue titles, branch names, commit messages and pull requests.
+See [Repository Development Conventions](CONTRIBUTING.md) for guidance
+on issue titles, branch names, commit messages, pull requests, code
+style and formatting validation.
+
+Repository-wide formatting and code style preferences are defined in
+[.editorconfig](.editorconfig).
 
 ## Challenges
 

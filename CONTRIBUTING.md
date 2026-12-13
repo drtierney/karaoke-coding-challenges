@@ -205,6 +205,71 @@ Example:
 
 If the pull request only partially addresses an issue, reference the issue without automatically closing it.
 
+## Code Formatting and Style
+
+The repository uses [EditorConfig](.editorconfig) to define consistent
+formatting, code style and naming conventions across coding challenges
+and technical maintenance activities.
+
+### Formatting Standards
+
+The `.editorconfig` file is the authoritative source for automated
+formatting and code style preferences.
+
+It defines conventions covering:
+
+- File encoding, indentation and whitespace.
+- Final newlines.
+- C# braces and namespace declarations.
+- Explicit and implicit type declarations.
+- Using directive placement and ordering.
+- C# naming conventions.
+- XML, MSBuild, JSON, YAML and Markdown formatting.
+
+Line endings are managed separately by Git through
+[.gitattributes](.gitattributes) and the applicable Git configuration.
+
+### C# Naming Conventions
+
+Naming conventions apply to both production and test code.
+
+Asynchronous methods declared with the `async` modifier should use
+the `Async` suffix, including asynchronous test methods.
+
+The EditorConfig asynchronous naming rule does not identify all
+methods that return awaitable types without the `async` modifier.
+
+### Code Style Enforcement
+
+Code style and naming diagnostics are generally configured as
+suggestions to support consistent development without immediately
+enforcing repository-wide build failures.
+
+Existing formatting and naming inconsistencies are addressed through
+dedicated technical maintenance activities.
+
+Avoid unrelated repository-wide formatting changes when implementing
+coding challenges or individual maintenance items.
+
+### Formatting Validation
+
+Formatting compliance can be checked from the repository root using
+the .NET formatting tool:
+
+```powershell
+dotnet format whitespace KaraokeCodingChallenges.slnx --verify-no-changes
+dotnet format style KaraokeCodingChallenges.slnx --severity info --verify-no-changes
+```
+
+The `--verify-no-changes` option checks formatting without writing
+changes to existing source files.
+
+Existing formatting violations may result in a non-zero exit code.
+Review the reported diagnostics before applying any automated fixes.
+
+Formatting validation does not replace solution build and test
+validation.
+
 ## Development Principles
 
 - Keep changes focused and independently reviewable.
