@@ -103,6 +103,12 @@ dotnet test
 
 Individual challenge READMEs contain additional information about their implementation, concepts practised, tests, and example output where applicable.
 
+## Development Conventions
+
+The repository follows shared development and naming conventions across both coding challenges and technical maintenance activities.
+
+See [Repository Development Conventions](CONTRIBUTING.md) for guidance on issue titles, branch names, commit messages and pull requests.
+
 ## Challenges
 
 | #   | Challenge | Status |
