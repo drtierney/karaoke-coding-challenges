@@ -39,23 +39,29 @@ The **Persistence** phase is complete, culminating in **Challenge 044 – Persis
 
 This phase introduced JSON and SQLite persistence, relational database repositories, database-backed search, incremental file scanning, filesystem watcher updates, reconciliation, and transactional MP3+CDG companion persistence.
 
-The **Application Architecture** phase is underway, with Challenges 045–047 completed.
+The **Application Architecture** phase is underway, with Challenges 045–048 completed.
 
 Challenge 045 introduced asynchronous entry points for media file discovery and library processing using `Task.Run()` and `async`/`await`, while preserving the existing incremental scanning, reconciliation, and SQLite persistence functionality.
 
-Challenge 046 extends the asynchronous scanning workflow with strongly typed progress reporting using `IProgress<ScanProgress>` and `Progress<ScanProgress>`. Callers can receive scanning stage notifications, file counts, filenames and calculated processing percentages without introducing dependencies on a specific presentation framework.
+Challenge 046 introduced strongly typed progress reporting using `IProgress<ScanProgress>` and `Progress<ScanProgress>`. Callers can receive scanning stage notifications, file counts, filenames and calculated processing percentages without introducing dependencies on a specific presentation framework.
 
-Challenge 047 introduces cooperative cancellation using `CancellationToken` and `CancellationTokenSource`. Cancellation is propagated throughout filesystem discovery, incremental file processing, library reconciliation, asynchronous orchestration and MP3+CDG companion synchronisation.
+Challenge 047 introduced cooperative cancellation using `CancellationToken` and `CancellationTokenSource`. Cancellation is propagated throughout filesystem discovery, incremental file processing, library reconciliation, asynchronous orchestration and MP3+CDG companion synchronisation.
 
 The cancellation implementation preserves previously committed database changes, prevents incomplete discovery results from triggering incorrect reconciliation and allows cancelled scans to be restarted using existing filesystem fingerprints.
 
-The Async Library Scanner demo now demonstrates five scanning scenarios covering initial discovery, unchanged-file skipping, missing-track reconciliation, deterministic cancellation and recovery following cancellation.
+Challenge 048 introduces strongly typed application lifecycle events using delegates and `EventHandler<T>`. Independent subscribers can receive notifications when library scans start, complete, are cancelled or fail.
 
-Challenge 047 introduces 40 additional automated tests, bringing the complete solution to **493 passing tests**, with no failures or skipped tests.
+The implementation introduces dedicated event argument classes, multiple event subscriptions, explicit unsubscription, subscription lifetime management using `IDisposable` and synchronous subscriber exception isolation through individual event handler invocation.
 
-All five asynchronous scanning demonstration scenarios were also executed successfully.
+Application lifecycle events complement the existing asynchronous scanning, progress reporting and cooperative cancellation mechanisms without introducing dependencies on a specific presentation framework.
 
-The next planned challenge is **Challenge 048 – Application Events & Delegates**, followed by service interfaces, dependency injection, performance profiling, broader testing, and the Application Architecture Milestone.
+The Async Library Scanner demo now demonstrates eight scanning scenarios covering initial discovery, unchanged-file skipping, missing-track reconciliation, deterministic cancellation, recovery following cancellation, missing-directory failure notifications, multiple event subscribers and event unsubscription.
+
+Challenge 048 introduces 16 additional automated tests, bringing the complete solution to **509 passing tests**, with no failures or skipped tests.
+
+All eight asynchronous scanning demonstration scenarios were also executed successfully.
+
+The next planned challenge is **Challenge 049 – Service Interfaces**, followed by dependency injection, performance profiling, broader testing, and the Application Architecture Milestone.
 
 Later challenges will introduce playback architecture, MVVM, desktop UI development, and a small music and karaoke player prototype.
 
@@ -73,6 +79,22 @@ The roadmap JSON remains the authoritative source.
 
 [Open full-size diagram](challenge-dependencies.svg) ·
 [View DOT source](challenge-dependencies.dot)
+
+### Regenerating the Dependency Map
+
+The dependency diagram is generated from the DOT source using Graphviz.
+
+The SVG can be regenerated using the
+[Graphviz Online Editor](https://www.devtoolsdaily.com/graphviz/)
+without installing Graphviz locally.
+
+1. Open `challenge-dependencies.dot`.
+2. Copy the complete DOT source into the online editor.
+3. Verify that the diagram renders correctly.
+4. Export the diagram as SVG.
+5. Replace `challenge-dependencies.svg` with the exported file.
+
+Both the DOT source and generated SVG should be updated when challenge dependencies change.
 
 ## Historical Roadmaps
 

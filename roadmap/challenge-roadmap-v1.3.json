@@ -928,24 +928,37 @@
             "notes": "Introduced optional cancellation tokens throughout synchronous and asynchronous filesystem discovery, individual and batch incremental processing, library reconciliation, asynchronous orchestration, and CDG companion synchronisation. Replaced Directory.GetFiles() with Directory.EnumerateFiles() to support cancellation checkpoints during discovery. Extended progress reporting to exclude files interrupted by cancellation and established a final cancellation boundary before reporting completion. Preserved previously committed reconciliation changes, track persistence operations, and CDG relationship updates. Extended the Async Library Scanner demo with SynchronousScanProgress for deterministic cancellation after the first new track is persisted, followed by recovery using a fresh CancellationTokenSource. Verified that previously completed files are skipped without repeating metadata extraction. Added 40 automated tests across the LibraryScanner and IncrementalScanning test projects. Verified 7 passing LibraryScanner tests, 142 passing IncrementalScanning tests, and 493 passing solution tests with no failures or skipped tests on .NET 10. All five demonstration scenarios executed successfully. Cancellation remains cooperative and does not forcibly interrupt active synchronous operations or return partial scan summaries. Graphical user-controlled cancellation remains a future integration task."
         },
         {
-            "number": 48,
-            "title": "Application Events & Delegates",
-            "phase": "Application Architecture",
-            "category": "Events",
-            "concepts": [
-                "Events",
-                "delegates",
-                "EventHandler<T>",
-                "subscriptions"
-            ],
-            "buildsOn": [
-                28,
-                42,
-                46
-            ],
-            "outcome": "Communicate application state changes through events.",
-            "status": "Planned",
-            "notes": null
+        "number": 48,
+        "title": "Application Events & Delegates",
+        "phase": "Application Architecture",
+        "category": "Events",
+        "concepts": [
+            "Events",
+            "delegates",
+            "multicast delegates",
+            "EventHandler<T>",
+            "custom event arguments",
+            "publisher and subscriber relationships",
+            "subscriptions",
+            "event unsubscription",
+            "lambda-based event handlers",
+            "IDisposable",
+            "subscription lifetime management",
+            "generic methods and type constraints",
+            "GetInvocationList()",
+            "subscriber exception isolation",
+            "diagnostic tracing",
+            "application lifecycle notifications"
+        ],
+        "buildsOn": [
+            28,
+            42,
+            46,
+            47
+        ],
+        "outcome": "Communicate application state changes through events.",
+        "status": "Completed",
+        "notes": "Introduced four strongly typed application lifecycle events in AsyncLibraryScanService: ScanStarted, ScanCompleted, ScanCancelled, and ScanFailed. Added dedicated sealed EventArgs classes containing library source information, scan results, and original exceptions where applicable. Raised the started event before cancellation and directory validation to provide lifecycle notifications for every scan attempt. Preserved existing progress reporting, cooperative cancellation, exception propagation, and database consistency behaviour. Introduced a generic RaiseEvent method using GetInvocationList() to invoke synchronous subscribers independently and report subscriber exceptions through diagnostic tracing. Extended the Async Library Scanner demo with an IDisposable event subscriber, missing-directory failure handling, multiple completion subscribers, and selective event unsubscription. Added 16 automated tests covering lifecycle events, event arguments, publisher identity, subscription behaviour, and synchronous subscriber exception isolation. Verified 158 passing IncrementalScanning tests and 509 passing solution tests with no failures or skipped tests, while retaining .NET 10 as the target framework. All eight demonstration scenarios executed successfully. Asynchronous event handler exception isolation, diagnostic listener resilience, immutable result snapshots, graphical interface thread marshalling, and library source identity validation remain future improvement opportunities."
         },
         {
             "number": 49,

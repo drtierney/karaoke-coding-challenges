@@ -2,6 +2,7 @@ using KaraokeCodingChallenges.AsyncLibraryScanner.Demo;
 using KaraokeCodingChallenges.Configuration;
 using KaraokeCodingChallenges.IncrementalScanning;
 using KaraokeCodingChallenges.IncrementalScanning.Enums;
+using KaraokeCodingChallenges.IncrementalScanning.Events;
 using KaraokeCodingChallenges.IncrementalScanning.Models;
 using KaraokeCodingChallenges.IncrementalScanning.Services;
 using KaraokeCodingChallenges.LibraryScanner;
@@ -12,7 +13,7 @@ using KaraokeCodingChallenges.MediaLibraryDatabase.Services;
 using KaraokeCodingChallenges.MetadataReader;
 
 
-Console.WriteLine("Challenges 045-047 - Async Library Scanner Demo");
+Console.WriteLine("Challenges 045-048 - Async Library Scanner Demo");
 Console.WriteLine();
 
 string tempDirectory = Path.Combine(Path.GetTempPath(), $"karaoke-async-demo-{Guid.NewGuid():N}");
@@ -74,6 +75,8 @@ try
     LibraryScannerService libraryScannerService = new();
 
     AsyncLibraryScanService asyncLibraryScanService = new(libraryScannerService, orchestrationService);
+
+    using ScanEventSubscriber subscriber = new(asyncLibraryScanService);
 
     AsyncDemoMetadataReader metadataReader = new();
 
@@ -290,6 +293,61 @@ try
         Console.WriteLine(
             $"{Path.GetFileName(track.FilePath)} - {availability}");
     }
+
+    Console.WriteLine();
+    Console.WriteLine("Sixth Scan - Missing Directory");
+    Console.WriteLine("--------------------------------");
+
+    string missingLibraryPath = Path.Combine(
+        tempDirectory,
+        "MissingLibrary");
+
+    long missingSourceId = sourceRepository.Add(new LibrarySourceRecord
+    {
+        Path = missingLibraryPath,
+        Type = LibrarySourceType.Music,
+        Enabled = true
+    });
+
+    try
+    {
+        await ScanWithProgressAsync(
+            asyncLibraryScanService,
+            missingLibraryPath,
+            missingSourceId,
+            metadataReader);
+    }
+    catch (DirectoryNotFoundException)
+    {
+        Console.WriteLine("Expected directory-not-found exception received.");
+    }
+
+    Console.WriteLine();
+    Console.WriteLine("Seventh Scan - Multiple Subscribers");
+    Console.WriteLine("-----------------------------------");
+
+    EventHandler<ScanCompletedEventArgs> additionalHandler =
+        (_, e) => Console.WriteLine($"Additional subscriber: Received completion notification for source {e.SourceId}.");
+
+    asyncLibraryScanService.ScanCompleted += additionalHandler;
+
+    await ScanWithProgressAsync(
+        asyncLibraryScanService,
+        libraryPath,
+        sourceId,
+        metadataReader);
+
+    Console.WriteLine();
+    Console.WriteLine("Eighth Scan - Event Unsubscription");
+    Console.WriteLine("----------------------------------");
+
+    asyncLibraryScanService.ScanCompleted -= additionalHandler;
+
+    await ScanWithProgressAsync(
+        asyncLibraryScanService,
+        libraryPath,
+        sourceId,
+        metadataReader);
 }
 finally
 {
