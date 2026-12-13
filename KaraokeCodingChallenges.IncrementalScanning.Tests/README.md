@@ -1,8 +1,8 @@
-# Challenges 040–042, 044–046 - Incremental Scanning, Reconciliation and Integration Tests
+# Challenges 040–042, 044–048 - Incremental Scanning, Reconciliation and Integration Tests
 
-Contains xUnit unit and integration tests for incremental scanning, SQLite-backed library reconciliation, filesystem watcher updates, karaoke companion persistence, asynchronous library scanning and scan progress reporting.
+Contains xUnit unit and integration tests for incremental scanning, SQLite-backed library reconciliation, filesystem watcher updates, karaoke companion persistence, asynchronous library scanning, scan progress reporting, cooperative cancellation and application lifecycle events.
 
-The suite verifies selective metadata extraction, filesystem fingerprints, track availability updates, moved-file identification, transactional persistence, scan orchestration and strongly typed progress notifications.
+The suite verifies selective metadata extraction, filesystem fingerprints, track availability updates, moved-file identification, transactional persistence, scan orchestration, strongly typed progress notifications, cancellation propagation, database consistency and event subscriber behaviour.
 
 ## Challenge 040 - Incremental Scanning Tests
 
@@ -158,7 +158,11 @@ The unit and integration tests use:
 - **Temporary filesystem files and directories** for fingerprinting, modifications and real file moves.
 - **Controlled `IMetadataReader` implementations** for successful and failed metadata extraction.
 - **`RecordingProgress<T>`** for deterministic progress notification capture.
-- **`IDisposable`** for shared test setup and temporary resource cleanup in the progress reporting test classes.
+- **`IDisposable`** for shared test setup and temporary resource cleanup.
+- **Synchronous progress callbacks** for deterministic cancellation requests.
+- **Repository decorators** for testing cancellation and persistence boundaries.
+- **Event recording collections** for verifying lifecycle notification sequences.
+- **Controlled event subscribers** for testing subscription behaviour and exception isolation.
 
 Tests exercise the real repository and persistence implementations rather than using SQLite mocks.
 
@@ -294,6 +298,165 @@ Final validation results:
 
 All tests passed on .NET 10 following the Challenge 046 implementation.
 
+## Challenge 047 - Cancellation Support Tests
+
+Challenge 047 introduces cooperative cancellation throughout the asynchronous library scanning workflow.
+
+Of the 40 additional tests introduced during Challenge 047, 36 belong to the IncrementalScanning test project and four belong to the LibraryScanner test project.
+
+### IncrementalScanCancellationTests
+
+Seventeen tests verify cancellation throughout individual and batch file processing.
+
+Coverage includes:
+
+- Cancellation before file processing begins.
+- Cancellation during metadata extraction.
+- Cancellation before track persistence.
+- Preservation of previously committed track records.
+- Cancellation during batch processing.
+- Prevention of outstanding file processing.
+- Cancellation-aware progress reporting.
+- Exclusion of interrupted files from completed processing counts.
+
+### LibraryScanOrchestrationCancellationTests
+
+Nineteen tests verify cancellation throughout library orchestration and asynchronous scanning.
+
+Coverage includes:
+
+- Cancellation before reconciliation persistence.
+- Preservation of committed reconciliation changes.
+- Prevention of unsafe reconciliation following cancelled discovery.
+- Cancellation during karaoke companion synchronisation.
+- Preservation of completed CDG relationship changes.
+- Propagation of cancellation through asynchronous service layers.
+- Successful completion following late cancellation requests.
+- Recovery through subsequent incremental scans.
+
+The tests use deterministic cancellation triggers, synchronous progress callbacks, controlled metadata readers, repository decorators and temporary SQLite databases.
+
+Cancellation tests verify that previously committed work remains intact and that cancelled operations propagate cancellation exceptions rather than returning incomplete scan summaries.
+
+### Challenge 047 Verification
+
+| Test Class | Passed |
+|---|---:|
+| IncrementalScanCancellationTests | 17 |
+| LibraryScanOrchestrationCancellationTests | 19 |
+| Total new IncrementalScanning tests | 36 |
+
+Final validation results:
+
+- IncrementalScanning tests: **142 passed**
+- Full solution tests: **493 passed**
+- Failed: **0**
+- Skipped: **0**
+
+All tests passed on .NET 10 following the Challenge 047 implementation.
+
+## Challenge 048 - Application Events & Delegates Tests
+
+Challenge 048 introduces 16 additional tests covering strongly typed application lifecycle events and subscriber behaviour.
+
+All new tests are contained within `AsyncLibraryScanEventTests`.
+
+### Lifecycle Event Tests
+
+Five tests verify the lifecycle notifications raised by `AsyncLibraryScanService.ScanLibraryAsync()`.
+
+Coverage includes:
+
+- Successful scans raising started and completed events.
+- Empty-library scans raising started and completed events.
+- Pre-cancelled operations raising started and cancelled events.
+- Cancellation during file processing raising started and cancelled events.
+- Missing-directory failures raising started and failed events.
+
+Tests verify the complete notification sequence to detect missing, duplicate or contradictory lifecycle events.
+
+### Event Argument Tests
+
+Five tests verify the information supplied to event subscribers.
+
+Coverage includes:
+
+- Correct folder path, source ID and karaoke flag in started event arguments.
+- Correct folder path, source ID and result objects in completed event arguments.
+- Correct library source information in cancelled event arguments.
+- Preservation of the original exception in failed event arguments.
+- Identification of the publishing service through the event sender parameter.
+
+Reference equality assertions verify that completed and failed events expose the original result and exception objects.
+
+### Subscription Behaviour Tests
+
+Two tests verify:
+
+- Multiple subscribers receiving notifications in registration order.
+- Removal of an individual subscriber without affecting remaining subscriptions.
+
+The unsubscription test also verifies that subsequent incremental scans continue to skip unchanged files without additional metadata extraction.
+
+### Subscriber Exception Isolation Tests
+
+Four tests verify that synchronous subscriber exceptions do not interfere with the underlying scanning workflow.
+
+Coverage includes:
+
+- A throwing started subscriber does not prevent scanning.
+- A throwing completed subscriber does not change a successful scan outcome.
+- A throwing cancelled subscriber does not mask cooperative cancellation.
+- A throwing failed subscriber does not replace the original scanning exception.
+
+The tests also verify that subsequent subscribers continue receiving notifications when an earlier subscriber throws.
+
+Successful persistence operations remain intact, and the original scan outcome is preserved.
+
+### Event Test Infrastructure
+
+The event tests use:
+
+- Temporary library directories.
+- Isolated SQLite databases.
+- Controlled metadata readers.
+- Synchronous progress callbacks.
+- Event notification recording collections.
+- Independent event subscribers.
+
+Each test receives its own scanning service and database through constructor-based setup.
+
+Temporary resources are removed through `IDisposable` after test execution.
+
+Event arguments and notification sequences are captured directly rather than relying on console output.
+
+### Scope and Limitations
+
+The tests verify synchronous subscriber exception isolation under normally functioning diagnostic reporting.
+
+Exceptions raised asynchronously by `async void` subscribers and exceptions thrown by diagnostic trace listeners are not covered.
+
+Diagnostic output and demonstration-specific console formatting are not directly asserted.
+
+### Challenge 048 Verification
+
+| Test Group | Passed |
+|---|---:|
+| Lifecycle events | 5 |
+| Event arguments and publisher identity | 5 |
+| Subscription behaviour | 2 |
+| Subscriber exception isolation | 4 |
+| Total new tests | 16 |
+
+Final validation results:
+
+- IncrementalScanning tests: **158 passed**
+- Full solution tests: **509 passed**
+- Failed: **0**
+- Skipped: **0**
+
+All tests passed with the projects targeting .NET 10 following the Challenge 048 implementation.
+
 ## SQLite Verification
 
 Tests involving persisted tracks confirm that:
@@ -305,8 +468,29 @@ Tests involving persisted tracks confirm that:
 - Unchanged files do not require metadata reads.
 - Missing and present tracks receive the correct `IsAvailable` state.
 - Failed reconciliation transactions leave the database unchanged.
+- Cancelled scans preserve previously committed database changes.
+- Cancellation before persistence prevents outstanding track changes.
+- Previously completed files are skipped when cancelled scans are restarted.
+- Application lifecycle event notifications do not interfere with successful track persistence.
+- Synchronous subscriber exceptions do not invalidate completed database operations.
 
 Database schema migration and repository-specific fingerprint and availability tests are maintained in the MediaLibraryDatabase test project.
+
+## Test Count Progression
+
+| Validation Milestone | IncrementalScanning Tests | Solution Tests |
+|---|---:|---:|
+| Challenge 040 | 24 | 337 |
+| Challenge 041 | 44 | 366 |
+| Challenge 042 | 71 | 393 |
+| Challenge 045 | 81 | 428 |
+| Challenge 046 | 106 | 453 |
+| Challenge 047 | 142 | 493 |
+| Challenge 048 | 158 | 509 |
+
+Following Challenge 048, the IncrementalScanning test project contains **158 passing tests**, and the complete solution contains **509 passing tests**, with no failures or skipped tests.
+
+The solution continues to target .NET 10.
 
 ## Running the Tests
 
@@ -336,6 +520,22 @@ For example:
 
 ```powershell
 dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter FullyQualifiedName~ScanProgressTests
+```
+
+### Running Cancellation Tests
+
+To run the 36 cancellation tests introduced within the IncrementalScanning test project during Challenge 047:
+
+```powershell
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter "FullyQualifiedName~IncrementalScanCancellationTests|FullyQualifiedName~LibraryScanOrchestrationCancellationTests"
+```
+
+### Running Application Event Tests
+
+To run the 16 application event tests introduced in Challenge 048:
+
+```powershell
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter FullyQualifiedName~AsyncLibraryScanEventTests
 ```
 
 ## Challenge 040 Verification

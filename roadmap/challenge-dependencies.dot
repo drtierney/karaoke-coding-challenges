@@ -59,7 +59,7 @@ digraph KaraokeRoadmap {
 
   // Foundations nodes
   subgraph cluster_foundations {
-    label="FOUNDATIONS: 01–11";
+    label="FOUNDATIONS: 01-11";
     style="rounded,filled";
     fillcolor="#F8FAFC";
     color="#CBD5E1";
@@ -79,7 +79,7 @@ digraph KaraokeRoadmap {
 
   // Metadata nodes
   subgraph cluster_metadata {
-    label="METADATA: 12–21";
+    label="METADATA: 12-21";
     style="rounded,filled";
     fillcolor="#F8FAFC";
     color="#CBD5E1";
@@ -98,7 +98,7 @@ digraph KaraokeRoadmap {
 
   // Configuration nodes
   subgraph cluster_configuration {
-    label="CONFIGURATION: 22–25";
+    label="CONFIGURATION: 22-25";
     style="rounded,filled";
     fillcolor="#F8FAFC";
     color="#CBD5E1";
@@ -111,7 +111,7 @@ digraph KaraokeRoadmap {
 
   // Library Features nodes
   subgraph cluster_features {
-    label="LIBRARY FEATURES: 26–33";
+    label="LIBRARY FEATURES: 26-33";
     style="rounded,filled";
     fillcolor="#F8FAFC";
     color="#CBD5E1";
@@ -128,7 +128,7 @@ digraph KaraokeRoadmap {
 
   // Persistence nodes
   subgraph cluster_persistence {
-    label="PERSISTENCE: 34–44";
+    label="PERSISTENCE: 34-44";
     style="rounded,filled";
     fillcolor="#F8FAFC";
     color="#CBD5E1";
@@ -148,7 +148,7 @@ digraph KaraokeRoadmap {
 
   // Application Architecture nodes
   subgraph cluster_architecture {
-    label="APPLICATION ARCHITECTURE: 45–53";
+    label="APPLICATION ARCHITECTURE: 45-53";
     style="rounded,filled";
     fillcolor="#F8FAFC";
     color="#CBD5E1";
@@ -166,7 +166,7 @@ digraph KaraokeRoadmap {
 
   // Player & Desktop UI nodes
   subgraph cluster_player {
-    label="PLAYER & DESKTOP UI: 54–61";
+    label="PLAYER & DESKTOP UI: 54-61";
     style="rounded,filled";
     fillcolor="#F8FAFC";
     color="#CBD5E1";
@@ -302,6 +302,7 @@ digraph KaraokeRoadmap {
   C28 -> C48 [style=dashed, constraint=false];
   C42 -> C48 [style=dashed, constraint=false];
   C46 -> C48;
+  C47 -> C48;
   C16 -> C49 [style=dashed, constraint=false];
   C37 -> C49 [style=dashed, constraint=false];
   C45 -> C49;

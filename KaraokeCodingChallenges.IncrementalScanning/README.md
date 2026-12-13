@@ -1,4 +1,4 @@
-# Challenges 040–042, 044–047 - Incremental Library Scanning and Integration
+# Challenges 040–042, 044–048 - Incremental Library Scanning and Integration
 
 Introduces incremental media library scanning, reconciliation and event-driven library updates using filesystem fingerprints and SQLite persistence.
 
@@ -7,6 +7,8 @@ Challenge 040 avoids unnecessary metadata extraction for unchanged files. Challe
 Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Challenge 045 introduces asynchronous scanning and orchestration entry points using `Task.Run()` and `async`/`await`. Challenge 046 introduces strongly typed scan progress reporting using `IProgress<ScanProgress>`, allowing callers to receive scanning stage notifications, file counts and processing percentages throughout the asynchronous library scanning workflow.
 
 Challenge 047 introduces cooperative cancellation throughout file discovery, incremental processing, reconciliation and karaoke companion synchronisation, preserving previously committed database changes and supporting recovery through subsequent library scans.
+
+Challenge 048 introduces strongly typed application lifecycle events using delegates and `EventHandler<T>`, allowing independent application components to receive scan initiation, completion, cancellation and failure notifications without introducing presentation dependencies into the scanning services.
 
 ## Concepts Practised
 
@@ -42,6 +44,19 @@ Challenge 047 introduces cooperative cancellation throughout file discovery, inc
 - Preserving committed database operations
 - Recovery through incremental scanning
 - Deterministic cancellation testing
+- Delegates and multicast delegates
+- Event declarations and encapsulation
+- `EventHandler<T>` and custom event arguments
+- Get-only properties and sealed classes
+- Publisher and subscriber relationships
+- Event subscriptions and unsubscriptions
+- Lambda-based event handlers
+- Subscription lifetime management using `IDisposable`
+- Generic methods and type constraints
+- Individual subscriber invocation using `GetInvocationList()`
+- Synchronous subscriber exception isolation
+- Diagnostic reporting using `System.Diagnostics.Trace`
+- Application lifecycle notifications
 
 ## Challenge 040 - Incremental Library Scanning
 
@@ -895,6 +910,238 @@ Run from the repository root:
 dotnet run --project KaraokeCodingChallenges.AsyncLibraryScanner.Demo
 ```
 
+## Challenge 048 - Application Events & Delegates
+
+Challenge 048 extends the asynchronous library scanning workflow with strongly typed application lifecycle events.
+
+Independent application components can subscribe to scanning notifications without introducing dependencies between the scanning services and the calling application's presentation framework.
+
+### Application Lifecycle Events
+
+`AsyncLibraryScanService` exposes four public events using nullable `EventHandler<T>` delegates.
+
+| Event | Event Arguments | Description |
+|---|---|---|
+| `ScanStarted` | `ScanStartedEventArgs` | Indicates that a scan has been attempted |
+| `ScanCompleted` | `ScanCompletedEventArgs` | Indicates successful workflow completion |
+| `ScanCancelled` | `ScanCancelledEventArgs` | Indicates cooperative cancellation |
+| `ScanFailed` | `ScanFailedEventArgs` | Indicates an unexpected workflow failure |
+
+The `event` keyword allows external components to subscribe and unsubscribe while retaining control over event invocation within the publishing service.
+
+Existing callers can continue using the scanning service without registering event subscribers.
+
+### Event Argument Models
+
+The `Events` namespace contains four sealed classes derived from `EventArgs`.
+
+Each class exposes get-only properties initialised through its constructor.
+
+| Event Argument Class | Properties |
+|---|---|
+| `ScanStartedEventArgs` | `FolderPath`, `SourceId`, `IsKaraoke` |
+| `ScanCompletedEventArgs` | `FolderPath`, `SourceId`, `Reconciliation`, `Scan` |
+| `ScanCancelledEventArgs` | `FolderPath`, `SourceId` |
+| `ScanFailedEventArgs` | `FolderPath`, `SourceId`, `Exception` |
+
+The completed event reuses the existing `LibraryReconciliationResult` and `IncrementalScanSummary` objects returned by the scanning workflow.
+
+The failed event retains the original exception, allowing subscribers to access its type, message and stack trace.
+
+Cancelled events do not expose partial scan results.
+
+Get-only properties prevent reassignment of event argument properties but do not make referenced result objects immutable.
+
+### Event Lifecycle
+
+The `ScanStarted` event is raised before the initial cancellation checkpoint and directory validation.
+
+This ensures that attempted scans using an already-cancelled token or an unavailable directory still produce lifecycle notifications.
+
+```mermaid
+flowchart TD
+    A[ScanLibraryAsync] --> B[Raise ScanStarted]
+    B --> C[Execute scanning workflow]
+    C --> D{Scan outcome}
+    D -->|Successful| E[Raise ScanCompleted]
+    D -->|Cancelled| F[Raise ScanCancelled]
+    D -->|Failed| G[Raise ScanFailed]
+    E --> H[Return scan results]
+    F --> I[Rethrow cancellation exception]
+    G --> J[Rethrow original exception]
+```
+
+Under normal diagnostic operation, each scan attempt produces a started event followed by one terminal lifecycle event.
+
+A successful workflow may still contain handled individual file failures within its scan summary.
+
+### Cancellation and Exception Propagation
+
+The asynchronous scanning service uses a dedicated exception handler with an exception filter to distinguish cooperative cancellation from unexpected failures.
+
+```csharp
+catch (OperationCanceledException)
+    when (cancellationToken.IsCancellationRequested)
+{
+    RaiseEvent(
+        ScanCancelled,
+        new ScanCancelledEventArgs(folderPath, sourceId));
+
+    throw;
+}
+catch (Exception ex)
+{
+    RaiseEvent(
+        ScanFailed,
+        new ScanFailedEventArgs(folderPath, sourceId, ex));
+
+    throw;
+}
+```
+
+An `OperationCanceledException` encountered when the supplied cancellation token has not been cancelled follows the failure path.
+
+The exception filter checks the supplied token's cancellation state rather than verifying the identity of the token associated with the exception.
+
+Both exception handlers rethrow the original exception.
+
+Application events supplement the existing exception propagation behaviour rather than replacing it.
+
+Previously committed database changes remain intact, following the cancellation and transaction boundaries established in earlier challenges.
+
+### Generic Event Invocation
+
+The scanning service introduces a private generic `RaiseEvent<TEventArgs>()` method.
+
+The method:
+
+- Accepts a nullable `EventHandler<TEventArgs>` delegate.
+- Accepts strongly typed event arguments.
+- Uses a generic constraint requiring `TEventArgs` to derive from `EventArgs`.
+- Returns immediately when no subscribers are registered.
+- Retrieves individual subscribers using `GetInvocationList()`.
+- Invokes each subscriber within an independent exception-handling boundary.
+- Reports subscriber exceptions using `System.Diagnostics.Trace.TraceError()`.
+
+Standard multicast delegate invocation stops when a subscriber throws an unhandled exception.
+
+Individual invocation allows subsequent synchronous subscribers to continue receiving notifications when an earlier subscriber throws, provided diagnostic reporting succeeds.
+
+Subscriber exceptions are treated separately from scanning exceptions.
+
+A subscriber failure should not prevent scanning, incorrectly classify a completed scan as failed or replace an original scanning or cancellation exception.
+
+### Event Subscriptions
+
+Calling applications can register independent event handlers using the `+=` operator.
+
+```csharp
+EventHandler<ScanCompletedEventArgs> completionHandler =
+    (_, e) => Console.WriteLine(
+        $"Source {e.SourceId}: {e.Scan.Total} files processed.");
+
+asyncLibraryScanService.ScanCompleted += completionHandler;
+
+try
+{
+    await asyncLibraryScanService.ScanLibraryAsync(
+        libraryPath,
+        sourceId,
+        metadataReader);
+}
+finally
+{
+    asyncLibraryScanService.ScanCompleted -= completionHandler;
+}
+```
+
+Multiple subscribers receive notifications in registration order.
+
+Removing one subscriber does not affect other registered handlers.
+
+Subscribers are responsible for managing their subscription lifetimes, particularly when subscribing to long-lived services.
+
+The demonstration project uses an `IDisposable` subscriber class to automatically remove its event subscriptions when disposed.
+
+### Events, Progress Reporting and Cancellation
+
+Application events complement the existing progress reporting and cancellation mechanisms.
+
+| Mechanism | Responsibility |
+|---|---|
+| `IProgress<ScanProgress>` | Report operation-specific scanning progress |
+| `EventHandler<T>` | Publish application lifecycle notifications |
+| `CancellationToken` | Request and observe cooperative cancellation |
+
+Application event handlers execute synchronously on the thread raising the event.
+
+Standard `Progress<ScanProgress>` callbacks may be queued for asynchronous execution.
+
+Consequently, the ordering of application events relative to progress callbacks is not guaranteed.
+
+A completed event may be received before pending progress callbacks have finished executing.
+
+The scanning service does not automatically marshal event notifications onto a graphical interface thread.
+
+### Testing
+
+Challenge 048 introduces 16 additional automated tests in `AsyncLibraryScanEventTests`.
+
+| Test Group | Tests |
+|---|---:|
+| Lifecycle events | 5 |
+| Event arguments and publisher identity | 5 |
+| Subscription behaviour | 2 |
+| Subscriber exception isolation | 4 |
+| Total | 16 |
+
+The tests verify:
+
+- Successful and empty-library scan lifecycle notifications.
+- Cancellation before scanning and during file processing.
+- Missing-directory failure notifications.
+- Correct event arguments and publisher identity.
+- Preservation of original result and exception objects.
+- Multiple subscriber invocation in registration order.
+- Selective event unsubscription.
+- Subscriber exception isolation across all four lifecycle events.
+- Preservation of successful, cancelled and failed scan outcomes.
+- Continued SQLite persistence and database consistency.
+
+Tests use temporary library directories, isolated SQLite databases, simulated metadata readers and synchronous progress callbacks.
+
+Following Challenge 048, the IncrementalScanning test project contains 158 passing tests, and the complete solution contains 509 passing tests.
+
+### Scope and Limitations
+
+- Event handlers execute synchronously, so slow subscribers may delay the scanning workflow.
+- Exceptions raised asynchronously by `async void` event handlers are not isolated by the generic event invocation method.
+- Exceptions thrown by diagnostic trace listeners are not independently isolated.
+- Completed event arguments expose the original result objects rather than immutable snapshots.
+- Application events do not automatically marshal notifications onto a graphical interface thread.
+- Ordering between application events and asynchronous progress callbacks is not guaranteed.
+- The scanning service does not validate the relationship between the supplied folder path and library source ID.
+- Concurrent scanning using shared service instances is not guaranteed to be safe.
+- A global application event bus and graphical interface integration remain outside the current challenge scope.
+
+### Demonstration
+
+The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) introduces `ScanEventSubscriber` to display strongly typed lifecycle notifications.
+
+The demonstration extends the existing five scanning scenarios with:
+
+1. A missing-directory scan that raises a failure event and propagates the expected exception.
+2. A scan with multiple completion event subscribers.
+3. A scan following removal of the additional completion event subscriber.
+
+All eight demonstration scenarios were executed successfully.
+
+Run from the repository root:
+
+```powershell
+dotnet run --project KaraokeCodingChallenges.AsyncLibraryScanner.Demo
+```
+
 ## Design Decisions
 
 ### Fingerprints Rather Than Content Hashes
@@ -927,9 +1174,33 @@ Cancellation stops outstanding work rather than reversing completed database ope
 
 Cancelled scans can be restarted using a fresh cancellation token. Existing filesystem fingerprints allow previously completed files to be skipped without requiring separate scan checkpoint persistence.
 
+### Strongly Typed Application Events
+
+Application lifecycle notifications use `EventHandler<T>` and dedicated event argument classes rather than untyped messages.
+
+This allows independent subscribers to receive meaningful scanning information while keeping the scanning services independent of presentation logic.
+
+### Separate Lifecycle Events and Progress Reporting
+
+Application events communicate meaningful workflow state changes, while `IProgress<ScanProgress>` reports ongoing scanning progress.
+
+Both mechanisms remain available without replacing the existing cancellation or exception propagation behaviour.
+
+### Isolate Subscriber Exceptions
+
+Application lifecycle events are notifications rather than operations that determine the scan outcome.
+
+Individual synchronous subscriber invocation allows failures to be reported through diagnostics while subsequent subscribers continue receiving notifications, provided diagnostic reporting succeeds.
+
+### Explicit Subscription Lifetime Management
+
+Subscribers are responsible for removing subscriptions when notifications are no longer required.
+
+The demonstration uses `IDisposable` to manage subscriptions without introducing presentation-specific dependencies into the production scanning services.
+
 ## Testing
 
-The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **142 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, asynchronous library processing, scan progress reporting and cancellation support.
+The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **158 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, asynchronous library processing, scan progress reporting, cancellation support and application lifecycle events.
 
 Test coverage includes:
 
@@ -950,6 +1221,11 @@ Test coverage includes:
 - CDG relationship synchronisation cancellation.
 - End-to-end asynchronous cancellation and recovery.
 - Successful completion following late cancellation requests.
+- Application lifecycle event ordering.
+- Strongly typed event arguments and publisher identity.
+- Multiple event subscribers and selective unsubscription.
+- Synchronous subscriber exception isolation.
+- Preservation of scan outcomes and original exceptions.
 
 Temporary SQLite databases and filesystem files are used for integration tests.
 
@@ -960,10 +1236,13 @@ Temporary SQLite databases and filesystem files are used for integration tests.
 | Challenge 045 | 81 | 428 |
 | Challenge 046 | 106 | 453 |
 | Challenge 047 | 142 | 493 |
+| Challenge 048 | 158 | 509 |
 
 Challenge 047 introduces 36 additional IncrementalScanning tests and four additional LibraryScanner tests.
 
-Following Challenge 047, the full solution contains **493 passing tests**, with no failures or skipped tests.
+Challenge 048 introduces 16 additional IncrementalScanning tests covering application lifecycle events and subscriber behaviour.
+
+Following Challenge 048, the full solution contains **509 passing tests**, with no failures or skipped tests.
 
 The complete solution builds successfully using .NET 10.
 
@@ -1002,6 +1281,16 @@ dotnet run --project KaraokeCodingChallenges.IncrementalScanning.Demo
 
 See the demo README for the full example output.
 
+The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates the extended asynchronous scanning workflow introduced through Challenges 045–048.
+
+It includes eight scenarios covering initial scanning, unchanged files, missing tracks, cooperative cancellation, scan recovery, directory validation failures, multiple event subscribers and event unsubscription.
+
+Run from the repository root:
+
+```powershell
+dotnet run --project KaraokeCodingChallenges.AsyncLibraryScanner.Demo
+```
+
 ## Future Improvements
 
 - Integrate user-controlled cancellation into a future graphical interface.
@@ -1011,3 +1300,9 @@ See the demo README for the full example output.
 - Improve discovery diagnostics and partial-failure handling.
 - Expand deterministic cancellation testing around filesystem discovery and persistence boundaries.
 - Consider returning structured partial scan information when cancellation occurs.
+- Integrate application lifecycle events with a future graphical interface.
+- Introduce appropriate graphical interface thread marshalling for application event subscribers.
+- Consider structured logging and more resilient subscriber exception diagnostics.
+- Consider immutable result snapshots for application event arguments.
+- Validate the relationship between registered library source IDs and supplied folder paths.
+- Review redundant, outdated and unnecessary code comments across the scanning services.

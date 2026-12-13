@@ -18,6 +18,8 @@ The challenges build on one another over time, starting with core C# concepts an
 - Asynchronous programming with `Task` and `async`/`await`
 - Strongly typed progress reporting with `IProgress<T>` and `Progress<T>`
 - Cooperative cancellation with `CancellationToken` and `CancellationTokenSource`
+- Application events and delegates with `EventHandler<T>`
+- Event subscriptions and subscriber lifetime management
 - Unit and integration testing with xUnit
 - JSON serialization and persistence
 - Playlists and playback state
@@ -29,39 +31,48 @@ Milestone challenges periodically bring several earlier components together into
 
 ## Current Progress
 
-The challenge series has completed **Challenge 047 – Cancellation Support**, the third challenge in the Application Architecture phase.
+The challenge series has completed **Challenge 048 – Application Events & Delegates**, the fourth challenge in the Application Architecture phase.
 
-Challenge 047 introduces cooperative cancellation throughout the synchronous and asynchronous library scanning workflow using `CancellationToken` and `CancellationTokenSource`.
+Challenge 048 introduces strongly typed application lifecycle events using delegates and `EventHandler<T>`, allowing independent application components to receive notifications when library scans start, complete, are cancelled or fail.
 
-Cancellation tokens are propagated through filesystem discovery, incremental file processing, library reconciliation, asynchronous orchestration and MP3+CDG companion synchronisation.
+The `AsyncLibraryScanService` exposes four lifecycle events with dedicated event argument classes, providing subscribers with library source information, scan results and original exceptions where applicable.
 
-The implementation observes cancellation at explicit checkpoints, preserving previously committed database changes and preventing incomplete discovery results from triggering incorrect missing-track reconciliation.
+A generic event invocation method isolates synchronous subscriber exceptions and reports them through diagnostic tracing. Provided diagnostic reporting succeeds, subsequent subscribers continue receiving notifications without changing the underlying scan outcome.
 
-Cancelled scans can be restarted using a fresh cancellation token. Existing filesystem fingerprints allow previously completed files to be skipped without repeating metadata extraction.
+The implementation demonstrates multiple event subscribers, lambda-based event handlers, explicit unsubscription and subscription lifetime management using `IDisposable`.
 
-The implementation builds upon **Challenge 046 – Scan Progress Reporting**, which introduced strongly typed progress notifications using `IProgress<ScanProgress>` and `Progress<ScanProgress>`, and **Challenge 045 – Async Library Scanner**, which introduced asynchronous file discovery and library processing using `Task.Run()`, `Task`, and `async`/`await`.
+Application lifecycle events complement the existing scanning progress reporting and cooperative cancellation mechanisms without introducing dependencies on a specific presentation framework.
 
-The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates five scanning scenarios:
+The implementation builds upon:
+
+- **Challenge 047 – Cancellation Support**, which introduced cooperative cancellation throughout the scanning workflow while preserving previously committed database changes and supporting recovery through incremental scanning.
+- **Challenge 046 – Scan Progress Reporting**, which introduced strongly typed progress notifications using `IProgress<ScanProgress>` and `Progress<ScanProgress>`.
+- **Challenge 045 – Async Library Scanner**, which introduced asynchronous file discovery and library processing using `Task.Run()`, `Task`, and `async`/`await`.
+
+The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates eight scanning scenarios:
 
 - Initial discovery and persistence of two media tracks.
 - Skipping unchanged files without repeating metadata extraction.
 - Missing-track reconciliation while preserving existing SQLite records.
 - Cooperative cancellation after successfully persisting a new track.
 - Restarting a cancelled scan and processing outstanding files without repeating completed metadata extraction.
+- Missing-directory validation with failure event notification and exception propagation.
+- Multiple subscribers receiving the same completion event.
+- Event unsubscription without affecting remaining subscribers.
 
-The demo uses a dedicated sequential synchronization context to display progress notifications in reporting order during normal scanning scenarios and a synchronous progress reporter to demonstrate deterministic cancellation.
+The demo uses a dedicated sequential synchronization context to display progress notifications in reporting order during normal scanning scenarios, a synchronous progress reporter to demonstrate deterministic cancellation, and an event subscriber to display application lifecycle notifications.
 
 The underlying scanning architecture builds upon **Challenge 044 – Persistent Library Milestone**, which integrated SQLite persistence, incremental scanning, library reconciliation, and MP3+CDG companion-file management into a complete workflow.
 
 The [Persistent Library Milestone demo](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) continues to demonstrate seven scanning scenarios, including metadata updates, karaoke companion synchronisation, missing-file reconciliation, and track restoration.
 
-Challenge 047 introduces 40 additional automated tests covering filesystem discovery cancellation, individual and batch file processing, cancellation-aware progress reporting, reconciliation, CDG companion synchronisation and end-to-end asynchronous cancellation and recovery.
+Challenge 048 introduces 16 additional automated tests covering lifecycle event ordering, strongly typed event arguments, publisher identity, multiple subscribers, unsubscription and synchronous subscriber exception isolation.
 
-The latest full solution validation completed successfully with **493 passing tests**, no failures, and no skipped tests.
+The latest full solution validation completed successfully with **509 passing tests**, no failures, and no skipped tests.
 
-All five asynchronous scanning demonstration scenarios were also executed successfully.
+All eight asynchronous scanning demonstration scenarios were also executed successfully.
 
-The next planned challenge is **Challenge 048 – Application Events & Delegates**.
+The next planned challenge is **Challenge 049 – Service Interfaces**.
 
 The challenge table below shows the completed challenges and the currently planned roadmap. More detailed information, including concepts, dependencies, expected outcomes, and notes, is available in the [roadmap](roadmap/README.md).
 
@@ -143,7 +154,7 @@ Individual challenge READMEs contain additional information about their implemen
 | 045 | [Async Library Scanner](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) | ☑ Completed |
 | 046 | [Scan Progress Reporting](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-046---scan-progress-reporting) | ☑ Completed |
 | 047 | [Cancellation Support](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-047---cancellation-support) | ☑ Completed |
-| 048 | Application Events & Delegates | ☐ Planned |
+| 048 | [Application Events & Delegates](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-048---application-events--delegates) | ☑ Completed |
 | 049 | Service Interfaces | ☐ Planned |
 | 050 | Dependency Injection | ☐ Planned |
 | 051 | Performance Profiling | ☐ Planned |
