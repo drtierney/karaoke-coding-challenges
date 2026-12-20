@@ -1,6 +1,6 @@
 namespace KaraokeCodingChallenges.LibraryScanner
 {
-    public class LibraryScannerService
+    public class LibraryScannerService : ILibraryScannerService
     {
         private static readonly HashSet<string> SupportedExtensions =
             new(StringComparer.OrdinalIgnoreCase)

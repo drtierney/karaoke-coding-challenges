@@ -8,7 +8,7 @@ using KaraokeCodingChallenges.MetadataReader;
 
 namespace KaraokeCodingChallenges.IncrementalScanning;
 
-public class LibraryScanOrchestrationService
+public class LibraryScanOrchestrationService : ILibraryScanOrchestrationService
 {
     private readonly MediaTrackRepository _repository;
     private readonly FileFingerprintProvider _fingerprintProvider;
