@@ -13,7 +13,7 @@ using KaraokeCodingChallenges.MediaLibraryDatabase.Services;
 using KaraokeCodingChallenges.MetadataReader;
 
 
-Console.WriteLine("Challenges 045-048 - Async Library Scanner Demo");
+Console.WriteLine("Challenges 045-049 - Async Library Scanner Demo");
 Console.WriteLine();
 
 string tempDirectory = Path.Combine(Path.GetTempPath(), $"karaoke-async-demo-{Guid.NewGuid():N}");
@@ -64,15 +64,15 @@ try
 
     LibraryReconciliationPersistenceService reconciliationPersistenceService = new(connectionString);
 
-    LibraryScanOrchestrationService orchestrationService = new(
+    ILibraryScannerService libraryScannerService = new LibraryScannerService();
+
+    ILibraryScanOrchestrationService orchestrationService = new LibraryScanOrchestrationService(
         trackRepository,
         fingerprintProvider,
         reconciliationService,
         reconciliationPersistenceService,
         incrementalScanService,
         karaokeFileRepository);
-
-    LibraryScannerService libraryScannerService = new();
 
     AsyncLibraryScanService asyncLibraryScanService = new(libraryScannerService, orchestrationService);
 
