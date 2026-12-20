@@ -968,7 +968,11 @@
             "concepts": [
                 "Interfaces",
                 "dependency inversion",
-                "service contracts"
+                "service contracts",
+                "interface-based constructor injection",
+                "separation of contracts and implementations",
+                "test doubles",
+                "isolated service coordination testing"
             ],
             "buildsOn": [
                 16,
@@ -976,8 +980,8 @@
                 45
             ],
             "outcome": "Define stable contracts around major application services.",
-            "status": "Planned",
-            "notes": null
+            "status": "Completed",
+            "notes": "Introduced ILibraryScannerService and ILibraryScanOrchestrationService as explicit contracts for library discovery, reconciliation, and incremental processing. Refactored AsyncLibraryScanService to depend on service interfaces through constructor injection rather than concrete implementations. Preserved existing scanning behaviour, progress reporting, cooperative cancellation, application lifecycle events, and exception propagation. Introduced FakeLibraryScannerService and FakeLibraryScanOrchestrationService to support isolated coordinator testing. Added four automated tests covering successful service coordination, dependency argument forwarding, discovery failure handling, and pre-cancelled operations. Updated the Async Library Scanner demo to use interface-based service declarations while retaining manual construction of concrete implementations. Verified 7 passing LibraryScanner tests, 162 passing IncrementalScanning tests, and 513 passing solution tests with no failures or skipped tests on .NET 10. All eight demonstration scenarios executed successfully. Dependency injection container configuration, automated service resolution, and lifetime management remain within the scope of Challenge 050."
         },
         {
             "number": 50,

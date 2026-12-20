@@ -9,17 +9,17 @@ namespace KaraokeCodingChallenges.IncrementalScanning;
 
 public class AsyncLibraryScanService
 {
-    private readonly LibraryScannerService _scanner;
-    private readonly LibraryScanOrchestrationService _orchestrationService;
-
+    private readonly ILibraryScannerService _scanner;
+    private readonly ILibraryScanOrchestrationService _orchestrationService;
+    
     public event EventHandler<ScanStartedEventArgs>? ScanStarted;
     public event EventHandler<ScanCompletedEventArgs>? ScanCompleted;
     public event EventHandler<ScanCancelledEventArgs>? ScanCancelled;
     public event EventHandler<ScanFailedEventArgs>? ScanFailed;
 
     public AsyncLibraryScanService(
-        LibraryScannerService scanner,
-        LibraryScanOrchestrationService orchestrationService)
+        ILibraryScannerService scanner,
+        ILibraryScanOrchestrationService orchestrationService)
     {
         _scanner = scanner;
         _orchestrationService = orchestrationService;

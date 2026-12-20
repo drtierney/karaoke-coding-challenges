@@ -1,4 +1,4 @@
-# Challenges 040–042, 044–048 - Incremental Library Scanning and Integration
+# Challenges 040–042, 044–049 - Incremental Library Scanning and Integration
 
 Introduces incremental media library scanning, reconciliation and event-driven library updates using filesystem fingerprints and SQLite persistence.
 
@@ -9,6 +9,8 @@ Challenge 044 integrates MP3+CDG persistence and companion synchronisation. Chal
 Challenge 047 introduces cooperative cancellation throughout file discovery, incremental processing, reconciliation and karaoke companion synchronisation, preserving previously committed database changes and supporting recovery through subsequent library scans.
 
 Challenge 048 introduces strongly typed application lifecycle events using delegates and `EventHandler<T>`, allowing independent application components to receive scan initiation, completion, cancellation and failure notifications without introducing presentation dependencies into the scanning services.
+
+Challenge 049 introduces service interfaces for library discovery and scan orchestration, allowing `AsyncLibraryScanService` to depend on explicit service contracts rather than concrete implementations. This reduces coupling, improves isolated testability and prepares the scanning architecture for dependency injection.
 
 ## Concepts Practised
 
@@ -57,6 +59,12 @@ Challenge 048 introduces strongly typed application lifecycle events using deleg
 - Synchronous subscriber exception isolation
 - Diagnostic reporting using `System.Diagnostics.Trace`
 - Application lifecycle notifications
+- Service interfaces and explicit contracts
+- Dependency inversion
+- Interface-based constructor injection
+- Separation of contracts and implementations
+- Test doubles and controlled service behaviour
+- Isolated service coordination testing
 
 ## Challenge 040 - Incremental Library Scanning
 
@@ -1142,6 +1150,133 @@ Run from the repository root:
 dotnet run --project KaraokeCodingChallenges.AsyncLibraryScanner.Demo
 ```
 
+## Challenge 049 - Service Interfaces
+
+Challenge 049 introduces interface-based dependencies within the asynchronous library scanning workflow.
+
+The existing scanning services retain their responsibilities and implementation behaviour while exposing explicit contracts to their consumers.
+
+### Service Contracts
+
+Two interfaces define the operations required for library discovery and orchestration.
+
+| Interface | Implementation | Responsibility |
+|---|---|---|
+| `ILibraryScannerService` | `LibraryScannerService` | Discover supported media files synchronously or asynchronously |
+| `ILibraryScanOrchestrationService` | `LibraryScanOrchestrationService` | Coordinate library reconciliation and incremental processing |
+
+`ILibraryScannerService` is defined within the LibraryScanner project, while `ILibraryScanOrchestrationService` is defined within the IncrementalScanning project.
+
+### ILibraryScanOrchestrationService
+
+The orchestration interface exposes three existing operations.
+
+| Method | Responsibility |
+|---|---|
+| `Reconcile()` | Reconcile persisted library records against discovered file paths |
+| `ProcessLibrary()` | Execute synchronous reconciliation and incremental processing |
+| `ProcessLibraryAsync()` | Execute asynchronous reconciliation and incremental processing |
+
+The interface preserves the existing method signatures, result types, metadata reader dependencies, optional progress reporting and cancellation support.
+
+Internal orchestration implementation details remain within the concrete service.
+
+### Interface-Based Constructor Injection
+
+`AsyncLibraryScanService` previously received concrete service implementations through its constructor.
+
+Challenge 049 replaces these concrete dependencies with their corresponding interfaces.
+
+```csharp
+private readonly ILibraryScannerService _scanner;
+private readonly ILibraryScanOrchestrationService _orchestrationService;
+
+public AsyncLibraryScanService(
+    ILibraryScannerService scanner,
+    ILibraryScanOrchestrationService orchestrationService)
+{
+    _scanner = scanner;
+    _orchestrationService = orchestrationService;
+}
+```
+
+The scanning coordinator continues to receive its dependencies externally but no longer requires specific implementations.
+
+### Dependency Relationships
+
+```mermaid
+flowchart TD
+    A[AsyncLibraryScanService] --> B[ILibraryScannerService]
+    A --> C[ILibraryScanOrchestrationService]
+    D[LibraryScannerService] -. implements .-> B
+    E[LibraryScanOrchestrationService] -. implements .-> C
+```
+
+The coordinator depends on service abstractions while the concrete implementations fulfil those contracts.
+
+Alternative implementations can be supplied without modifying the coordinator, provided they satisfy the relevant interface.
+
+### Preserving Existing Behaviour
+
+The introduction of service interfaces does not change the existing scanning workflow.
+
+The asynchronous coordinator continues to:
+
+- Validate the supplied library directory.
+- Discover supported media files asynchronously.
+- Forward discovered paths to the orchestration service.
+- Forward metadata readers, progress reporters and cancellation tokens.
+- Return reconciliation and incremental scan results.
+- Publish application lifecycle events.
+- Propagate cancellation and scanning exceptions.
+
+Failed or cancelled discovery continues to prevent subsequent orchestration from processing incomplete discovery results.
+
+### Isolated Service Testing
+
+Interface-based constructor injection allows controlled test doubles to replace the concrete scanning dependencies.
+
+Challenge 049 introduces two test doubles within the IncrementalScanning test project.
+
+| Test Double | Responsibility |
+|---|---|
+| `FakeLibraryScannerService` | Return predefined file paths or simulate a discovery failure |
+| `FakeLibraryScanOrchestrationService` | Return predefined scan results and record supplied arguments |
+
+These test doubles allow the coordinator to be tested without performing actual file discovery, metadata extraction or SQLite persistence.
+
+An existing temporary directory is supplied to satisfy the coordinator's directory validation requirement.
+
+The existing unit and integration tests remain in place to verify the behaviour of the concrete implementations.
+
+### Testing
+
+Challenge 049 introduces four additional automated tests within `AsyncLibraryScanServiceInterfaceTests`.
+
+| Test Scenario | Expected Behaviour |
+|---|---|
+| Successful scan using test doubles | Returns the expected reconciliation and scan results |
+| Dependency argument forwarding | Supplies the expected parameters to both dependencies |
+| Discovery failure | Propagates the original exception without invoking orchestration |
+| Pre-cancelled scan | Propagates cancellation without invoking either dependency |
+
+Following Challenge 049, the IncrementalScanning test project contains 162 passing tests, and the complete solution contains 513 passing tests.
+
+### Demonstration
+
+The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) declares its scanner and orchestration dependencies using their interfaces while continuing to instantiate the existing concrete implementations.
+
+All eight existing demonstration scenarios were executed successfully following the introduction of service interfaces.
+
+### Scope and Limitations
+
+- Service interfaces are introduced where they provide meaningful abstraction boundaries.
+- Concrete implementations continue to be constructed manually by the calling application.
+- Existing service responsibilities and scanning behaviour remain unchanged.
+- The asynchronous coordinator still performs directory validation directly.
+- Interface-based dependencies do not automatically make service implementations thread-safe.
+- Dependency injection containers, service registration and lifetime management remain outside the current challenge scope.
+
 ## Design Decisions
 
 ### Fingerprints Rather Than Content Hashes
@@ -1198,9 +1333,23 @@ Subscribers are responsible for removing subscriptions when notifications are no
 
 The demonstration uses `IDisposable` to manage subscriptions without introducing presentation-specific dependencies into the production scanning services.
 
+### Depend on Service Abstractions
+
+The asynchronous scanning coordinator depends on explicit service interfaces rather than concrete service implementations.
+
+This reduces coupling and allows alternative implementations to be supplied without modifying the coordinator.
+
+Interfaces are introduced selectively where they provide meaningful abstraction boundaries, rather than requiring every class to implement an interface.
+
+### Separate Coordination Tests from Integration Tests
+
+Controlled test doubles allow orchestration behaviour, argument forwarding and failure propagation to be verified independently of the underlying scanning and persistence implementations.
+
+Existing integration tests continue to verify real filesystem and SQLite behaviour.
+
 ## Testing
 
-The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **158 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, asynchronous library processing, scan progress reporting, cancellation support and application lifecycle events.
+The `KaraokeCodingChallenges.IncrementalScanning.Tests` project contains **162 passing tests** covering incremental scanning, reconciliation, filesystem watcher updates, Challenge 044 integration, asynchronous library processing, scan progress reporting, cancellation support, application lifecycle events and interface-based service coordination.
 
 Test coverage includes:
 
@@ -1226,6 +1375,10 @@ Test coverage includes:
 - Multiple event subscribers and selective unsubscription.
 - Synchronous subscriber exception isolation.
 - Preservation of scan outcomes and original exceptions.
+- Interface-based service substitution.
+- Forwarding arguments to service dependencies.
+- Propagation of discovery failures without invoking orchestration.
+- Prevention of dependency invocation for pre-cancelled scans.
 
 Temporary SQLite databases and filesystem files are used for integration tests.
 
@@ -1237,12 +1390,15 @@ Temporary SQLite databases and filesystem files are used for integration tests.
 | Challenge 046 | 106 | 453 |
 | Challenge 047 | 142 | 493 |
 | Challenge 048 | 158 | 509 |
+| Challenge 049 | 162 | 513 |
 
 Challenge 047 introduces 36 additional IncrementalScanning tests and four additional LibraryScanner tests.
 
 Challenge 048 introduces 16 additional IncrementalScanning tests covering application lifecycle events and subscriber behaviour.
 
-Following Challenge 048, the full solution contains **509 passing tests**, with no failures or skipped tests.
+Challenge 049 introduces four additional IncrementalScanning tests covering interface-based service coordination, argument forwarding, discovery failure handling and pre-cancelled operations.
+
+Following Challenge 049, the full solution contains **513 passing tests**, with no failures or skipped tests.
 
 The complete solution builds successfully using .NET 10.
 
@@ -1281,7 +1437,9 @@ dotnet run --project KaraokeCodingChallenges.IncrementalScanning.Demo
 
 See the demo README for the full example output.
 
-The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates the extended asynchronous scanning workflow introduced through Challenges 045–048.
+The [Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates the extended asynchronous scanning workflow introduced through Challenges 045–049.
+
+Challenge 049 updates the demonstration to use interface-based service declarations while retaining manual construction of the concrete service implementations.
 
 It includes eight scenarios covering initial scanning, unchanged files, missing tracks, cooperative cancellation, scan recovery, directory validation failures, multiple event subscribers and event unsubscription.
 

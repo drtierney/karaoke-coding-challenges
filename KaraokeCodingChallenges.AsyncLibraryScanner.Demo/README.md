@@ -1,4 +1,4 @@
-# Challenges 045–048 – Async Library Scanner Demo
+# Challenges 045–049 – Async Library Scanner Demo
 
 ## Overview
 
@@ -12,12 +12,14 @@ Challenge 047 introduces cooperative cancellation using `CancellationToken` and 
 
 Challenge 048 introduces application lifecycle events using delegates and `EventHandler<T>`, allowing independent subscribers to receive notifications when library scans start, complete, are cancelled or fail.
 
+Challenge 049 introduces service interfaces for library discovery and scan orchestration, demonstrating interface-based service composition while preserving the existing asynchronous scanning workflow.
+
 The demo builds upon the persistent library functionality introduced in Challenge 044 without replacing the existing synchronous implementations.
 
 ## Features Demonstrated
 
-- **Asynchronous file discovery:** Discover supported media files using `LibraryScannerService.ScanAsync()`.
-- **Asynchronous orchestration:** Process discovered files using `LibraryScanOrchestrationService.ProcessLibraryAsync()`.
+- **Asynchronous file discovery:** Discover supported media files through `ILibraryScannerService.ScanAsync()`.
+- **Asynchronous orchestration:** Process discovered files through `ILibraryScanOrchestrationService.ProcessLibraryAsync()`.
 - **Async coordination:** Use `AsyncLibraryScanService.ScanLibraryAsync()` to execute discovery and processing sequentially.
 - **Progress reporting:** Report scanning stages, file counts, filenames and processing percentages using `IProgress<ScanProgress>`.
 - **Ordered progress callbacks:** Use a dedicated synchronization context to display progress notifications sequentially.
@@ -35,6 +37,8 @@ The demo builds upon the persistent library functionality introduced in Challeng
 - **Multiple subscribers:** Allow multiple independent handlers to receive notifications from the same event publisher.
 - **Event unsubscription:** Remove individual event handlers without affecting other subscribers.
 - **Subscriber exception isolation:** Handle synchronous subscriber exceptions independently without changing the underlying scan outcome.
+- **Interface-based dependencies:** Coordinate scanning through service contracts rather than concrete implementations.
+- **Manual service composition:** Construct concrete service implementations and supply them through interface-based constructor parameters.
 
 ## Demo Library
 
@@ -378,8 +382,8 @@ The demo uses the following sequence:
 
 1. `AsyncLibraryScanService.ScanLibraryAsync()` raises the `ScanStarted` event.
 2. The coordinator checks cancellation, validates the library directory and reports the discovery stage.
-3. `LibraryScannerService.ScanAsync()` discovers supported files.
-4. `LibraryScanOrchestrationService.ProcessLibraryAsync()` performs reconciliation, incremental scanning and persistence while forwarding the progress reporter and cancellation token.
+3. `ILibraryScannerService.ScanAsync()` discovers supported files.
+4. `ILibraryScanOrchestrationService.ProcessLibraryAsync()` performs reconciliation, incremental scanning and persistence while forwarding the progress reporter and cancellation token.
 5. The coordinator raises `ScanCompleted` and returns the reconciliation result and scan summary if the workflow completes successfully.
 6. If the workflow is cancelled or fails, the coordinator raises `ScanCancelled` or `ScanFailed` as appropriate and rethrows the original exception.
 7. When queued progress reporting is used, the demo waits for pending progress callbacks to finish.
@@ -696,6 +700,52 @@ The underlying scan has completed successfully, but pending progress callbacks h
 
 The demo continues to drain pending progress callbacks before displaying the returned scan statistics.
 
+## Challenge 049 – Service Interfaces
+
+Challenge 049 updates the demonstration to consume explicit service contracts for library discovery and orchestration.
+
+### Interface-Based Service Composition
+
+The demonstration constructs the existing concrete implementations while declaring their dependencies using the corresponding interfaces.
+
+```csharp
+ILibraryScannerService libraryScannerService = new LibraryScannerService();
+
+ILibraryScanOrchestrationService orchestrationService = new LibraryScanOrchestrationService(
+    trackRepository,
+    fingerprintProvider,
+    reconciliationService,
+    reconciliationPersistenceService,
+    incrementalScanService,
+    karaokeFileRepository);
+
+AsyncLibraryScanService asyncLibraryScanService = new(
+    libraryScannerService,
+    orchestrationService);
+```
+
+`AsyncLibraryScanService` receives both dependencies through its constructor without depending directly on their concrete types.
+
+The calling application remains responsible for constructing and connecting the service implementations.
+
+### Behaviour Preservation
+
+No additional scanning scenarios are required for Challenge 049.
+
+The existing eight demonstration scenarios verify that the introduction of service interfaces preserves:
+
+- Asynchronous file discovery and incremental processing.
+- Unchanged-file detection and missing-track reconciliation.
+- Progress reporting.
+- Cooperative cancellation and recovery.
+- Database consistency.
+- Application lifecycle events and subscriber behaviour.
+- Directory validation and exception propagation.
+
+All eight demonstration scenarios were executed successfully following the interface-based changes.
+
+Dependency injection containers, service registration and lifetime management remain outside the scope of this challenge.
+
 ## Testing and Validation
 
 Challenge 045 introduces automated tests covering asynchronous file discovery, library orchestration, track persistence and missing-directory protection.
@@ -741,14 +791,26 @@ The event tests use temporary libraries, isolated SQLite databases and simulated
 
 Tests verify lifecycle event ordering, strongly typed event arguments, multiple subscriptions, unsubscription and preservation of scan outcomes when synchronous event subscribers throw exceptions.
 
+Challenge 049 introduces four additional unit tests covering interface-based service coordination.
+
+| Test Group | Tests |
+|---|---:|
+| Successful service coordination | 1 |
+| Dependency argument forwarding | 1 |
+| Discovery failure handling | 1 |
+| Pre-cancelled operation handling | 1 |
+| Total | 4 |
+
+The tests use controlled implementations of `ILibraryScannerService` and `ILibraryScanOrchestrationService` to verify the coordinator independently of actual file discovery and SQLite persistence.
+
 Solution validation completed successfully with:
 
-- 509 tests passed
+- 513 tests passed
 - 0 tests failed
 - 0 tests skipped
 - Successful .NET 10 solution build
 
-All eight demonstration scenarios were also executed successfully.
+All eight demonstration scenarios were also executed successfully using interface-based service composition.
 
 To run the complete test suite:
 
@@ -777,6 +839,7 @@ dotnet test
 - **Thread marshalling:** Application events do not automatically marshal notifications onto a graphical interface thread.
 - **Library source identity:** The scanning service accepts the library folder path and source ID independently without validating their relationship.
 - **No graphical interface:** The workflow is demonstrated through a console application.
+- **Manual service composition:** Service implementations are constructed and connected manually. Automated dependency resolution and service lifetime management are not yet introduced.
 
 ## Outcome
 
@@ -788,6 +851,8 @@ Challenge 047 introduces cooperative cancellation, preserves completed database 
 
 Challenge 048 introduces strongly typed application lifecycle events, multiple event subscriptions, subscription lifetime management and synchronous subscriber exception isolation.
 
+Challenge 049 introduces explicit scanning service contracts, reduces coupling between the asynchronous coordinator and its dependencies, and demonstrates interface-based service composition without changing existing scanning behaviour.
+
 The demonstration verifies that existing library behaviour is preserved across initial scanning, unchanged-file detection, missing-track reconciliation, cancellation, subsequent recovery, directory validation failures and event subscription changes.
 
-This provides a foundation for integrating responsive, cancellable and event-driven library scanning into a future Windows desktop application.
+This provides a foundation for dependency injection and the eventual integration of responsive, cancellable and event-driven library scanning into a future Windows desktop application.
