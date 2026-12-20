@@ -1,4 +1,4 @@
-# Challenges 002, 045 and 047 - Karaoke Library Scanner
+# Challenges 002, 045, 047 and 049 - Karaoke Library Scanner
 
 ## Objective
 
@@ -16,6 +16,7 @@ Scan a directory and its subdirectories for supported music and karaoke files, w
 - Support asynchronous file discovery.
 - Support cooperative cancellation during synchronous and asynchronous discovery.
 - Preserve compatibility with existing callers.
+- Expose synchronous and asynchronous file discovery through a service interface.
 
 ## Concepts Practised
 
@@ -31,6 +32,9 @@ Scan a directory and its subdirectories for supported music and karaoke files, w
 - Lazy filesystem enumeration
 - Cooperative cancellation
 - Cancellation token propagation
+- Interfaces
+- Service contracts
+- Dependency inversion
 
 ## What I Learned
 
@@ -233,6 +237,53 @@ This allows the higher-level asynchronous scanning workflow to stop before recon
 
 Preventing reconciliation after cancelled discovery protects existing database records from being incorrectly marked unavailable because their corresponding files have not yet been discovered.
 
+## Challenge 049 - Service Interfaces
+
+Challenge 049 introduces `ILibraryScannerService` as an explicit service contract for synchronous and asynchronous file discovery.
+
+### ILibraryScannerService
+
+The interface defines two operations:
+
+```csharp
+public interface ILibraryScannerService
+{
+    List<string> Scan(
+        string? folderPath,
+        CancellationToken cancellationToken = default);
+
+    Task<List<string>> ScanAsync(
+        string? folderPath,
+        CancellationToken cancellationToken = default);
+}
+```
+
+`LibraryScannerService` implements this interface while retaining its existing file discovery and cancellation behaviour.
+
+The internal `CountByExtension()` method remains outside the service contract because it is an implementation detail not required by consumers of the scanning service.
+
+### Interface-Based Usage
+
+Consumers can declare the scanning service using its interface while instantiating the existing concrete implementation.
+
+```csharp
+ILibraryScannerService scanner = new LibraryScannerService();
+
+List<string> files = await scanner.ScanAsync(folderPath);
+```
+
+### Design Benefits
+
+- Reduced coupling between file discovery and its consumers.
+- An explicit contract for synchronous and asynchronous discovery.
+- Separation of service contracts from implementation details.
+- Support for alternative implementations and controlled test doubles.
+- Compatibility with existing callers.
+
+The existing discovery algorithm, supported file extensions and cancellation behaviour remain unchanged.
+
+Service registration and dependency injection container configuration remain outside the scope of Challenge 049.
+
 ## Testing
 
 Challenge 045 introduces a dedicated `KaraokeCodingChallenges.LibraryScanner.Tests` project using xUnit.
@@ -286,8 +337,12 @@ The higher-level `AsyncLibraryScanService` separately validates the directory be
 
 ## Integration
 
-`AsyncLibraryScanService` uses `ScanAsync()` to discover supported media files before passing the results to `LibraryScanOrchestrationService.ProcessLibraryAsync()`.
+`AsyncLibraryScanService` depends on `ILibraryScannerService` to discover supported media files before forwarding the results to `ILibraryScanOrchestrationService.ProcessLibraryAsync()`.
 
 The same optional cancellation token is forwarded through the complete scanning workflow.
 
-The asynchronous discovery, progress reporting, cancellation and recovery workflow is demonstrated in [Challenges 045–047 – Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md).
+Challenge 049 replaces concrete service dependencies within `AsyncLibraryScanService` with interface-based dependencies while preserving the existing scanning behaviour.
+
+All seven existing LibraryScanner tests continue to pass. Additional interface-based coordination tests are maintained in the IncrementalScanning test project.
+
+The [Challenges 045–049 - Async Library Scanner Demo](../KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) demonstrates interface-based service construction alongside the existing asynchronous scanning, progress reporting, cancellation and application lifecycle event functionality.

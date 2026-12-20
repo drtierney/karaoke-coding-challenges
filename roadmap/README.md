@@ -39,7 +39,7 @@ The **Persistence** phase is complete, culminating in **Challenge 044 – Persis
 
 This phase introduced JSON and SQLite persistence, relational database repositories, database-backed search, incremental file scanning, filesystem watcher updates, reconciliation, and transactional MP3+CDG companion persistence.
 
-The **Application Architecture** phase is underway, with Challenges 045–048 completed.
+The **Application Architecture** phase is underway, with Challenges 045–049 completed.
 
 Challenge 045 introduced asynchronous entry points for media file discovery and library processing using `Task.Run()` and `async`/`await`, while preserving the existing incremental scanning, reconciliation, and SQLite persistence functionality.
 
@@ -55,13 +55,21 @@ The implementation introduces dedicated event argument classes, multiple event s
 
 Application lifecycle events complement the existing asynchronous scanning, progress reporting and cooperative cancellation mechanisms without introducing dependencies on a specific presentation framework.
 
+Challenge 049 introduces explicit service contracts through `ILibraryScannerService` and `ILibraryScanOrchestrationService`.
+
+The asynchronous library scanning coordinator now depends on interfaces rather than concrete service implementations. This reduces coupling, improves isolated testability and prepares the application architecture for dependency injection.
+
+The existing scanning implementations retain their responsibilities and behaviour, while controlled service test doubles allow coordination, argument forwarding, discovery failure handling and pre-cancelled operations to be tested independently of actual file discovery and database persistence.
+
 The Async Library Scanner demo now demonstrates eight scanning scenarios covering initial discovery, unchanged-file skipping, missing-track reconciliation, deterministic cancellation, recovery following cancellation, missing-directory failure notifications, multiple event subscribers and event unsubscription.
 
-Challenge 048 introduces 16 additional automated tests, bringing the complete solution to **509 passing tests**, with no failures or skipped tests.
+Challenge 048 introduces 16 additional automated tests covering application lifecycle events and subscriber behaviour.
 
-All eight asynchronous scanning demonstration scenarios were also executed successfully.
+Challenge 049 introduces four additional automated tests covering interface-based service coordination, bringing the complete solution to **513 passing tests**, with no failures or skipped tests.
 
-The next planned challenge is **Challenge 049 – Service Interfaces**, followed by dependency injection, performance profiling, broader testing, and the Application Architecture Milestone.
+All eight asynchronous scanning demonstration scenarios were executed successfully following the introduction of interface-based service composition.
+
+The next planned challenge is **Challenge 050 – Dependency Injection**, followed by performance profiling, broader testing, and the Application Architecture Milestone.
 
 Later challenges will introduce playback architecture, MVVM, desktop UI development, and a small music and karaoke player prototype.
 
