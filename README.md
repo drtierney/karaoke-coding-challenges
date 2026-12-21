@@ -116,6 +116,12 @@ style and formatting validation.
 Repository-wide formatting and code style preferences are defined in
 [.editorconfig](.editorconfig).
 
+## Architecture Documentation
+
+The solution's project dependencies, service relationships and architectural boundaries are documented in the [Architecture Documentation](docs/architecture/README.md).
+
+These diagrams describe the current implementation and complement the educational challenge roadmap.
+
 ## Challenges
 
 | #   | Challenge | Status |
