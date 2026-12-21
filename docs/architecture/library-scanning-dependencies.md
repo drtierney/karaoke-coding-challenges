@@ -72,6 +72,8 @@ flowchart LR
     Database --> Result
 ```
 
+Diagram conventions are documented in the [architecture README](README.md#diagram-conventions).
+
 ## Architectural Groupings
 
 ### Application Entry Point
@@ -98,17 +100,6 @@ It depends on supporting components but does not directly reference `Incremental
 
 Shared projects provide metadata models, scan results, configuration models and karaoke file pairing functionality.
 These dependencies are reused across multiple parts of the solution.
-
-## Diagram Conventions
-
-- Each node represents a .NET project.
-- Arrows represent direct project references.
-- An arrow from A to B means A depends on B.
-- Groupings describe conceptual responsibilities.
-- Transitive dependencies are not shown automatically.
-- Service-level dependencies are not represented by these arrows.
-
-The authoritative source for project dependencies is the collection of `.csproj` files.
 
 ## Architectural Observations
 

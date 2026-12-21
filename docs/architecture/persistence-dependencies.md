@@ -70,17 +70,7 @@ flowchart LR
     SqliteDemo --> Sqlite
 ```
 
-## Project Dependency Conventions
-
-- Each node represents a .NET project.
-- Arrows represent direct project references.
-- An arrow from A to B means A depends on B.
-- Groupings describe conceptual responsibilities.
-- Transitive dependencies are not shown automatically.
-- Omitted projects and relationships are not implied to be absent from the solution.
-- Service-level dependencies and repository interfaces are not represented by these arrows.
-
-The authoritative source for project dependencies is the collection of `.csproj` files.
+Diagram conventions are documented in the [architecture README](README.md#diagram-conventions).
 
 ## Architectural Groupings
 
@@ -176,16 +166,7 @@ flowchart LR
     KaraokeRepo -. implements .-> IKaraoke
 ```
 
-### Service Dependency Conventions
-
-- Each node represents a C# interface or concrete class.
-- Solid arrows represent constructor dependencies.
-- An arrow from A to B means A receives B through its constructor.
-- Dashed arrows labelled `implements` represent interface implementation.
-- The diagram shows selected dependencies rather than every constructor parameter.
-- Service dependencies should not be confused with `.csproj` references.
-
-The authoritative source for service dependencies is the corresponding C# implementation and interface declarations.
+Diagram conventions are documented in the [architecture README](README.md#diagram-conventions).
 
 ### Service Dependency Observations
 

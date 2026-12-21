@@ -69,6 +69,8 @@ flowchart LR
     Library --> Track
 ```
 
+Diagram conventions are documented in the [architecture README](README.md#diagram-conventions).
+
 ## Architectural Groupings
 
 Projects are broadly classified into:
@@ -81,17 +83,6 @@ Projects are broadly classified into:
 
 These are conceptual groupings rather than strictly enforced architectural layers.
 Some projects contain responsibilities spanning more than one group.
-
-## Diagram Conventions
-
-- Each node represents a .NET project.
-- Arrows represent direct project references.
-- An arrow from A to B means A depends on B.
-- Groupings represent conceptual responsibilities.
-- Transitive dependencies are not shown automatically.
-- Omitted projects and relationships are not implied to be absent from the solution.
-
-The authoritative source for project dependencies is the collection of `.csproj` files.
 
 ## Architectural Observations
 

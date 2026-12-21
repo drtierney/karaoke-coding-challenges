@@ -142,17 +142,7 @@ flowchart TD
     Milestone --> Sorting
 ```
 
-## Diagram Conventions
-
-- Each node represents a .NET project.
-- Solid arrows represent direct project references.
-- An arrow from A to B means A depends on B.
-- Groupings describe conceptual responsibilities.
-- Transitive dependencies are not shown automatically.
-- Projects without outgoing arrows have no direct references shown in that diagram.
-- Omitted projects and relationships are not implied to be absent from the solution.
-
-The authoritative source for project dependencies is the collection of `.csproj` files.
+Diagram conventions are documented in the [architecture README](README.md#diagram-conventions).
 
 ## Architectural Observations
 
