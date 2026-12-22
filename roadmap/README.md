@@ -39,7 +39,7 @@ The **Persistence** phase is complete, culminating in **Challenge 044 – Persis
 
 This phase introduced JSON and SQLite persistence, relational database repositories, database-backed search, incremental file scanning, filesystem watcher updates, reconciliation, and transactional MP3+CDG companion persistence.
 
-The **Application Architecture** phase is underway, with Challenges 045–049 completed.
+The **Application Architecture** phase is underway, with Challenges 045–050 completed.
 
 Challenge 045 introduced asynchronous entry points for media file discovery and library processing using `Task.Run()` and `async`/`await`, while preserving the existing incremental scanning, reconciliation, and SQLite persistence functionality.
 
@@ -49,27 +49,38 @@ Challenge 047 introduced cooperative cancellation using `CancellationToken` and 
 
 The cancellation implementation preserves previously committed database changes, prevents incomplete discovery results from triggering incorrect reconciliation and allows cancelled scans to be restarted using existing filesystem fingerprints.
 
-Challenge 048 introduces strongly typed application lifecycle events using delegates and `EventHandler<T>`. Independent subscribers can receive notifications when library scans start, complete, are cancelled or fail.
+Challenge 048 introduced strongly typed application lifecycle events using delegates and `EventHandler<T>`. Independent subscribers can receive notifications when library scans start, complete, are cancelled or fail.
 
-The implementation introduces dedicated event argument classes, multiple event subscriptions, explicit unsubscription, subscription lifetime management using `IDisposable` and synchronous subscriber exception isolation through individual event handler invocation.
+The implementation introduced dedicated event argument classes, multiple event subscriptions, explicit unsubscription, subscription lifetime management using `IDisposable` and synchronous subscriber exception isolation through individual event handler invocation.
 
 Application lifecycle events complement the existing asynchronous scanning, progress reporting and cooperative cancellation mechanisms without introducing dependencies on a specific presentation framework.
 
-Challenge 049 introduces explicit service contracts through `ILibraryScannerService` and `ILibraryScanOrchestrationService`.
+Challenge 049 introduced explicit service contracts through `ILibraryScannerService` and `ILibraryScanOrchestrationService`.
 
 The asynchronous library scanning coordinator now depends on interfaces rather than concrete service implementations. This reduces coupling, improves isolated testability and prepares the application architecture for dependency injection.
 
 The existing scanning implementations retain their responsibilities and behaviour, while controlled service test doubles allow coordination, argument forwarding, discovery failure handling and pre-cancelled operations to be tested independently of actual file discovery and database persistence.
 
-The Async Library Scanner demo now demonstrates eight scanning scenarios covering initial discovery, unchanged-file skipping, missing-track reconciliation, deterministic cancellation, recovery following cancellation, missing-directory failure notifications, multiple event subscribers and event unsubscription.
+Challenge 050 introduced dependency injection using `Microsoft.Extensions.DependencyInjection`.
 
-Challenge 048 introduces 16 additional automated tests covering application lifecycle events and subscriber behaviour.
+The Async Library Scanner demo now uses a central `ServiceConfiguration` extension method to register scanning services, repositories and persistence dependencies. `AsyncLibraryScanService` and `ILibraryScanOrchestrationService` use scoped lifetimes, while lower-level services are registered as transient.
 
-Challenge 049 introduces four additional automated tests covering interface-based service coordination, bringing the complete solution to **513 passing tests**, with no failures or skipped tests.
+The application resolves its scanning workflow through a service scope, with scope validation enabled to detect invalid root-provider resolution.
 
-All eight asynchronous scanning demonstration scenarios were executed successfully following the introduction of interface-based service composition.
+The demonstration now includes nine scenarios, preserving the existing asynchronous scanning, incremental processing, reconciliation, cancellation, recovery and application event behaviour.
 
-The next planned challenge is **Challenge 050 – Dependency Injection**, followed by performance profiling, broader testing, and the Application Architecture Milestone.
+The ninth scenario verifies that the DI-managed scanning workflow persists an MP3 karaoke track and its matching CDG companion under the correct library source.
+
+Challenge 048 introduced 16 additional automated tests covering application lifecycle events and subscriber behaviour.
+
+Challenge 049 introduced four additional tests covering interface-based service coordination, bringing the solution to 513 passing tests at that stage.
+
+Challenge 050 introduced a dedicated `KaraokeCodingChallenges.AsyncLibraryScanner.Tests` project with four additional xUnit tests covering dependency resolution and scoped service lifetime behaviour.
+
+The full .NET 10 solution build and regression test suite passed following the Challenge 050 implementation. All nine demonstration scenarios were also executed successfully.
+
+The next planned challenge is **Challenge 051 – Performance Profiling**, followed by broader testing and the Application Architecture Milestone.
+
 
 Later challenges will introduce playback architecture, MVVM, desktop UI development, and a small music and karaoke player prototype.
 

@@ -5,15 +5,16 @@ using KaraokeCodingChallenges.IncrementalScanning.Enums;
 using KaraokeCodingChallenges.IncrementalScanning.Events;
 using KaraokeCodingChallenges.IncrementalScanning.Models;
 using KaraokeCodingChallenges.IncrementalScanning.Services;
+using KaraokeCodingChallenges.KaraokeFilePairing;
 using KaraokeCodingChallenges.LibraryScanner;
 using KaraokeCodingChallenges.MediaLibraryDatabase;
 using KaraokeCodingChallenges.MediaLibraryDatabase.Models;
 using KaraokeCodingChallenges.MediaLibraryDatabase.Repositories;
 using KaraokeCodingChallenges.MediaLibraryDatabase.Services;
 using KaraokeCodingChallenges.MetadataReader;
+using Microsoft.Extensions.DependencyInjection;
 
-
-Console.WriteLine("Challenges 045-049 - Async Library Scanner Demo");
+Console.WriteLine("Challenges 045-050 - Async Library Scanner Demo");
 Console.WriteLine();
 
 string tempDirectory = Path.Combine(Path.GetTempPath(), $"karaoke-async-demo-{Guid.NewGuid():N}");
@@ -27,6 +28,16 @@ Directory.CreateDirectory(libraryPath);
 
 try
 {
+    IServiceCollection services = new ServiceCollection();
+
+    services.AddLibraryScanningServices(connectionString);
+
+    using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+
+    using IServiceScope scope = provider.CreateScope();
+
+    AsyncLibraryScanService asyncLibraryScanService = scope.ServiceProvider.GetRequiredService<AsyncLibraryScanService>();
+
     // Create simulated MP3 files.
     File.WriteAllText(Path.Combine(libraryPath, "Queen.mp3"), "Simulated MP3 content");
     File.WriteAllText(Path.Combine(libraryPath, "Muse.mp3"), "Simulated MP3 content");
@@ -39,7 +50,7 @@ try
     MediaLibraryDatabaseInitializer initializer = new(connectionString);
     initializer.Initialize();
 
-    LibrarySourceRepository sourceRepository = new(connectionString);
+    LibrarySourceRepository sourceRepository = scope.ServiceProvider.GetRequiredService<LibrarySourceRepository>();
 
     long sourceId = sourceRepository.Add(new LibrarySourceRecord
     {
@@ -50,31 +61,7 @@ try
 
     Console.WriteLine($"Library Source ID: {sourceId}");
 
-    MediaTrackRepository trackRepository = new(connectionString);
-    KaraokeFileRepository karaokeFileRepository = new(connectionString);
-
-    FileFingerprintProvider fingerprintProvider = new();
-    FileChangeDetector changeDetector = new();
-
-    ScannedTrackPersistenceService persistenceService = new(trackRepository, connectionString);
-
-    IncrementalScanService incrementalScanService = new(trackRepository, fingerprintProvider, changeDetector, persistenceService);
-
-    LibraryReconciliationService reconciliationService = new();
-
-    LibraryReconciliationPersistenceService reconciliationPersistenceService = new(connectionString);
-
-    ILibraryScannerService libraryScannerService = new LibraryScannerService();
-
-    ILibraryScanOrchestrationService orchestrationService = new LibraryScanOrchestrationService(
-        trackRepository,
-        fingerprintProvider,
-        reconciliationService,
-        reconciliationPersistenceService,
-        incrementalScanService,
-        karaokeFileRepository);
-
-    AsyncLibraryScanService asyncLibraryScanService = new(libraryScannerService, orchestrationService);
+    MediaTrackRepository trackRepository = scope.ServiceProvider.GetRequiredService<MediaTrackRepository>();
 
     using ScanEventSubscriber subscriber = new(asyncLibraryScanService);
 
@@ -348,6 +335,52 @@ try
         libraryPath,
         sourceId,
         metadataReader);
+
+    Console.WriteLine();
+    Console.WriteLine("Ninth Scan - Karaoke Persistence");
+    Console.WriteLine("--------------------------------");
+
+    string karaokePath = Path.Combine(tempDirectory, "Karaoke");
+
+    Directory.CreateDirectory(karaokePath);
+
+    string karaokeMp3Path = Path.Combine(karaokePath, "Queen - Bohemian Rhapsody.mp3");
+    string karaokeCdgPath = Path.Combine(karaokePath, "Queen - Bohemian Rhapsody.cdg");
+
+    File.WriteAllText(karaokeMp3Path, "Simulated MP3 content");
+    File.WriteAllText(karaokeCdgPath, "Simulated CDG content");
+
+    long karaokeSourceId = sourceRepository.Add(new LibrarySourceRecord
+    {
+        Path = karaokePath,
+        Type = LibrarySourceType.Karaoke,
+        Enabled = true
+    });
+
+    Console.WriteLine($"Karaoke Source Id: {karaokeSourceId}");
+
+    var (ninthReconciliation, ninthScan) =
+        await ScanWithProgressAsync(
+            asyncLibraryScanService,
+            karaokePath,
+            karaokeSourceId,
+            metadataReader,
+            isKaraoke: true);
+
+    PrintStatistics(ninthReconciliation, ninthScan);
+
+    MediaTrackRecord? karaokeTrack = trackRepository.GetByFilePath(karaokeMp3Path);
+
+    IKaraokeFileRepository karaokeFileRepository = scope.ServiceProvider.GetRequiredService<IKaraokeFileRepository>();
+
+    string? cdgFile = karaokeTrack is not null ? karaokeFileRepository.GetByTrackId(karaokeTrack.Id) : null;
+
+    Console.WriteLine($"Karaoke track stored: {karaokeTrack is not null}");
+    Console.WriteLine($"Track marked karaoke: {karaokeTrack?.IsKaraoke == true}");
+    Console.WriteLine($"Correct library source: {karaokeTrack?.SourceId == karaokeSourceId}");
+    Console.WriteLine($"CDG companion stored: {cdgFile is not null}");
+    Console.WriteLine($"CDG path matches: {string.Equals(karaokeCdgPath, cdgFile, StringComparison.OrdinalIgnoreCase)}");
+
 }
 finally
 {
@@ -415,7 +448,8 @@ async Task<(LibraryReconciliationResult Reconciliation,
         long sourceId,
         IMetadataReader metadataReader,
         CancellationToken cancellationToken = default,
-        Action<ScanProgress>? synchronousProgressHandler = null)
+        Action<ScanProgress>? synchronousProgressHandler = null,
+        bool isKaraoke = false)
 {
     if (synchronousProgressHandler is not null)
     {
@@ -427,7 +461,8 @@ async Task<(LibraryReconciliationResult Reconciliation,
             sourceId,
             metadataReader,
             progress: synchronousProgress,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            isKaraoke: isKaraoke);
     }
 
     SequentialProgressSynchronizationContext context = new();
@@ -457,7 +492,8 @@ async Task<(LibraryReconciliationResult Reconciliation,
             sourceId,
             metadataReader,
             progress: progress,
-            cancellationToken: cancellationToken);
+            cancellationToken: cancellationToken,
+            isKaraoke: isKaraoke);
     }
     finally
     {
