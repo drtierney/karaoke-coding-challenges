@@ -34,47 +34,44 @@ Milestone challenges periodically bring several earlier components together into
 
 ## Current Progress
 
-The challenge series has completed **Challenge 049 – Service Interfaces**, the fifth challenge in the Application Architecture phase.
+The challenge series has completed **Challenge 050 – Dependency Injection**, the sixth challenge in the Application Architecture phase.
 
-Challenge 049 introduces explicit service contracts for library discovery and scan orchestration through `ILibraryScannerService` and `ILibraryScanOrchestrationService`.
+Challenge 050 builds on the service interfaces introduced in Challenge 049 by adding dependency injection using `Microsoft.Extensions.DependencyInjection`.
 
-The `AsyncLibraryScanService` now depends on these interfaces rather than concrete service implementations, reducing coupling and allowing alternative implementations to be supplied through constructor injection.
+The asynchronous library scanning demonstration now uses a central `ServiceConfiguration` extension method to register application services and repositories. These dependencies are resolved through a dependency injection container rather than manually constructed in `Program.cs`.
 
-The existing scanning implementations retain their responsibilities and behaviour.
+The implementation demonstrates:
+
+- **Constructor injection:** Supply service dependencies through constructors using existing service interfaces.
+- **Service registration:** Map interfaces to concrete implementations and configure services requiring SQLite connection strings.
+- **Scoped lifetimes:** Reuse the asynchronous scanning coordinator and orchestration service within a service scope.
+- **Transient lifetimes:** Create new instances of lower-level scanning, persistence and repository services as required.
+- **Composition root:** Centralise dependency registration and service provider creation.
+- **Scope validation:** Detect attempts to resolve scoped services directly from the root provider.
 
 The implementation builds upon:
 
-- **Challenge 048 – Application Events & Delegates**, which introduced strongly typed application lifecycle events and subscriber management.
-- **Challenge 047 – Cancellation Support**, which introduced cooperative cancellation and recovery through incremental scanning.
-- **Challenge 046 – Scan Progress Reporting**, which introduced strongly typed scanning progress notifications.
+- **Challenge 049 – Service Interfaces**, which introduced explicit contracts and interface-based constructor injection.
+- **Challenge 048 – Application Events & Delegates**, which introduced application lifecycle events and subscriber management.
+- **Challenge 047 – Cancellation Support**, which introduced cooperative cancellation and recovery.
+- **Challenge 046 – Scan Progress Reporting**, which introduced strongly typed progress reporting.
 - **Challenge 045 – Async Library Scanner**, which introduced asynchronous file discovery and library processing.
 
-Challenge 049 introduces controlled service test doubles and four additional automated tests covering successful service coordination, dependency argument forwarding, discovery failure handling and pre-cancelled operations.
+The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) now demonstrates nine scanning scenarios covering initial scanning, incremental processing, reconciliation, cancellation, recovery, error handling, application events and karaoke persistence.
 
-The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) now uses interface-based service declarations while retaining manual construction of the concrete implementations.
+The ninth scenario verifies that the DI-managed scanning workflow successfully persists an MP3 karaoke track and its associated CDG companion.
 
-The demonstration continues to cover eight scanning scenarios:
+The new [Async Library Scanner Tests](KaraokeCodingChallenges.AsyncLibraryScanner.Tests/README.md) project introduces four xUnit tests covering dependency resolution, scoped service identity, isolation between scopes and root-provider scope validation.
 
-- Initial library scanning and track persistence.
-- Unchanged-file detection.
-- Missing-track reconciliation.
-- Cooperative cancellation.
-- Restarting a cancelled scan.
-- Missing-directory validation and failure notification.
-- Multiple application event subscribers.
-- Event unsubscription.
+The implementation has passed the full .NET 10 solution build and regression test suite. All nine demonstration scenarios have also been executed successfully.
 
-The underlying scanning architecture builds upon **Challenge 044 – Persistent Library Milestone**, which integrated SQLite persistence, incremental scanning, library reconciliation, and MP3+CDG companion-file management into a complete workflow.
+The underlying architecture continues to build upon **Challenge 044 – Persistent Library Milestone**, which integrated SQLite persistence, incremental scanning, reconciliation and MP3/CDG companion-file management.
 
-The [Persistent Library Milestone demo](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) continues to demonstrate the integrated persistent library workflow.
+The [Persistent Library Milestone demo](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) remains available to demonstrate the earlier integrated persistent library workflow.
 
-The latest full solution validation completed successfully with **513 passing tests**, no failures, and no skipped tests.
+The next planned challenge is **Challenge 051 – Performance Profiling**, following completion and merging of Challenge 050.
 
-All eight asynchronous scanning demonstration scenarios were also executed successfully following the introduction of service interfaces.
-
-The next planned challenge is **Challenge 050 – Dependency Injection**.
-
-The challenge table below shows the completed challenges and the currently planned roadmap. More detailed information, including concepts, dependencies, expected outcomes, and notes, is available in the [roadmap](roadmap/README.md).
+The table below shows completed challenges and the remaining roadmap. Detailed requirements, dependencies and expected outcomes are documented in the [challenge roadmap](roadmap/README.md).
 
 
 ## Technologies and Tools
@@ -84,6 +81,7 @@ The challenge table below shows the completed challenges and the currently plann
 - xUnit
 - System.Text.Json
 - Microsoft.Data.Sqlite
+- Microsoft.Extensions.DependencyInjection
 - TagLibSharp
 - Visual Studio
 
@@ -175,7 +173,7 @@ These diagrams describe the current implementation and complement the educationa
 | 047 | [Cancellation Support](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-047---cancellation-support) | ☑ Completed |
 | 048 | [Application Events & Delegates](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-048---application-events--delegates) | ☑ Completed |
 | 049 | [Service Interfaces](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-049---service-interfaces) | ☑ Completed |
-| 050 | Dependency Injection | ☐ Planned |
+| 050 | [Dependency Injection](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md#challenge-050--dependency-injection) | ☑ Completed |
 | 051 | Performance Profiling | ☐ Planned |
 | 052 | Broader Unit & Integration Testing | ☐ Planned |
 | 053 | Application Architecture Milestone | ☐ Planned |

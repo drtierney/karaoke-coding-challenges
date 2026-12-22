@@ -1,4 +1,4 @@
-# Challenges 045–049 – Async Library Scanner Demo
+# Challenges 045–050 – Async Library Scanner Demo
 
 ## Overview
 
@@ -13,6 +13,10 @@ Challenge 047 introduces cooperative cancellation using `CancellationToken` and 
 Challenge 048 introduces application lifecycle events using delegates and `EventHandler<T>`, allowing independent subscribers to receive notifications when library scans start, complete, are cancelled or fail.
 
 Challenge 049 introduces service interfaces for library discovery and scan orchestration, demonstrating interface-based service composition while preserving the existing asynchronous scanning workflow.
+
+Challenge 050 introduces dependency injection using `Microsoft.Extensions.DependencyInjection`. The demonstration registers scanning services and repositories through a central `ServiceConfiguration` extension method, resolves dependencies from a service scope and validates scoped and transient service lifetimes.
+
+A ninth demonstration scenario verifies that the DI-managed scanning workflow persists an MP3 karaoke track and its associated CDG companion.
 
 The demo builds upon the persistent library functionality introduced in Challenge 044 without replacing the existing synchronous implementations.
 
@@ -38,18 +42,26 @@ The demo builds upon the persistent library functionality introduced in Challeng
 - **Event unsubscription:** Remove individual event handlers without affecting other subscribers.
 - **Subscriber exception isolation:** Handle synchronous subscriber exceptions independently without changing the underlying scan outcome.
 - **Interface-based dependencies:** Coordinate scanning through service contracts rather than concrete implementations.
-- **Manual service composition:** Construct concrete service implementations and supply them through interface-based constructor parameters.
+- **Interface-based manual composition (Challenge 049):** Demonstrate the original constructor-based composition approach before introducing the DI container.
+- **Dependency injection:** Resolve scanning services and repositories through the .NET dependency injection container.
+- **Composition root:** Centralise service registration through `ServiceConfiguration.AddLibraryScanningServices()`.
+- **Service lifetimes:** Demonstrate scoped orchestration services and transient processing services.
+- **Scope validation:** Prevent scoped scanning services from being resolved directly from the root service provider.
+- **Karaoke persistence:** Verify MP3/CDG track and companion persistence through the DI-managed scanning workflow.
 
 ## Demo Library
 
-The application creates a temporary music library and SQLite database.
+The application creates a temporary music library and SQLite database. A separate karaoke library is introduced during the ninth scenario.
 
 ```text
 karaoke-async-demo-<unique-id>/
 ├── library.db
-└── Music/
-    ├── Queen.mp3
-    └── Muse.mp3
+├── Music/
+│   ├── Queen.mp3
+│   └── Muse.mp3
+└── Karaoke/
+    ├── Queen - Bohemian Rhapsody.mp3
+    └── Queen - Bohemian Rhapsody.cdg
 ```
 
 The MP3 files contain placeholder text rather than real audio data.
@@ -64,11 +76,17 @@ During the cancellation demonstration, three additional simulated MP3 files are 
 
 A second library source is registered against a deliberately missing directory during the failure demonstration. This allows directory validation and failure notifications to be demonstrated without modifying the original music library.
 
+During Challenge 050, the demonstration also creates a separate karaoke library containing matching MP3 and CDG files.
+
+Both files contain simulated content. The asynchronous scanning workflow uses the existing karaoke pairing and SQLite persistence services to associate the CDG companion with its MP3 track.
+
+The demonstration queries the persisted records to verify that the track and companion are associated correctly.
+
 The temporary directory is removed when the demonstration finishes.
 
 ## Demo Scenarios
 
-The demonstration performs eight asynchronous scanning passes.
+The demonstration performs nine asynchronous scanning passes.
 
 | Pass | Scenario | Expected Behaviour |
 |---|---|---|
@@ -80,6 +98,7 @@ The demonstration performs eight asynchronous scanning passes.
 | 6 | Missing directory | Raise a failure event and propagate the expected exception |
 | 7 | Multiple subscribers | Notify both registered completion event handlers |
 | 8 | Event unsubscription | Notify the original subscriber after removing the additional handler |
+| 9 | Karaoke persistence | Discover and persist an MP3 karaoke track and its matching CDG companion through dependency injection |
 
 ### Pass 1 – Initial Scan
 
@@ -183,6 +202,33 @@ The original `ScanEventSubscriber` remains registered and continues receiving li
 
 **Expected result:** Four skipped tracks, no additional metadata reads and only the original completion handler invoked.
 
+### Pass 9 – Karaoke Persistence
+
+The demo creates a separate karaoke library containing two simulated files with matching basenames:
+
+- `Queen - Bohemian Rhapsody.mp3`
+- `Queen - Bohemian Rhapsody.cdg`
+
+A new `LibrarySourceRecord` is created with `LibrarySourceType.Karaoke`.
+
+The DI-managed `AsyncLibraryScanService` scans this directory with `isKaraoke: true`.
+
+The scanning workflow discovers the MP3 track, extracts its simulated metadata and persists the track using the existing incremental scanning and persistence services.
+
+The karaoke synchronization stage associates the matching CDG companion with the persisted MP3 track.
+
+After scanning, the demo queries `MediaTrackRepository` and `IKaraokeFileRepository` to verify that:
+
+- The MP3 track exists in SQLite.
+- The track is identified as karaoke.
+- The track belongs to the correct library source.
+- The CDG companion association exists.
+- The persisted CDG path matches the expected file.
+
+**Expected result:** One added track, zero failed files, zero missing tracks and all five persistence verification checks returning `True`.
+
+This demonstrates that dependency injection preserves the existing karaoke persistence workflow, including the karaoke-capable `IncrementalScanService` construction.
+
 ## Running the Demo
 
 From the repository root:
@@ -212,7 +258,7 @@ No external media files, configured music libraries or existing SQLite database 
 | Final progress | 100% | 100% | 100% | 25–50% | 100% |
 | Outcome | Completed | Completed | Completed | Cancelled | Completed |
 
-\* The cancelled scan does not return a reconciliation result or scan summary. These values represent expected work completed before cancellation.
+\\* The cancelled scan does not return a reconciliation result or scan summary. These values represent expected work completed before cancellation.
 
 ### Application Event Results
 
@@ -226,7 +272,8 @@ No external media files, configured music libraries or existing SQLite database 
 | 6 – Missing directory | 1 | 0 | 0 | 1 | 0 |
 | 7 – Multiple subscribers | 1 | 1 | 0 | 0 | 1 |
 | 8 – Event unsubscription | 1 | 1 | 0 | 0 | 0 |
-| Total | 8 | 6 | 1 | 1 | 1 |
+| 9 – Karaoke persistence | 1 | 1 | 0 | 0 | 0 |
+| Total | 9 | 7 | 1 | 1 | 1 |
 
 The event columns represent notifications received by the original subscriber. The additional subscriber column represents invocations of the separately registered completion event handler.
 
@@ -266,17 +313,14 @@ Reconciling library (4 file(s))...
 Processing 4 file(s)...
 [25.0%] 1/4 - Blur.mp3
 Requesting cancellation after first new track...
-
 Library scan cancelled.
 Completed database changes have been retained.
-
 Metadata reads:       3
 Stored tracks:        3
 Available tracks:     2
 Unavailable tracks:   1
 New tracks persisted: 1
 New tracks remaining: 2
-
 Stored tracks:
 Muse.mp3 - Unavailable
 Queen.mp3 - Available
@@ -306,7 +350,6 @@ Updated:        0
 Skipped:        2
 Failed:         0
 Missing tracks: 1
-
 Metadata reads:       5
 Additional reads:     2
 Stored tracks:        5
@@ -332,7 +375,6 @@ Scan completed: ...\Music | Source ID: 1 | Total: 2, Added: 2, Updated: 0, Skipp
 ```text
 Scan started: ...\Music | Source ID: 1 | Karaoke: False
 Scan cancelled: ...\Music | Source ID: 1
-
 Library scan cancelled.
 Completed database changes have been retained.
 ```
@@ -364,7 +406,7 @@ The additional completion notification is absent after the handler has been unsu
 
 Application events execute synchronously, whereas standard progress callbacks may be queued for asynchronous execution. Progress notifications may therefore appear before, after or between application event notifications.
 
-### Final Database State
+### Final Music Library State
 
 | Track | Availability |
 |---|---|
@@ -376,18 +418,27 @@ Application events execute synchronously, whereas standard progress callbacks ma
 
 This confirms that cancellation does not remove previously committed records and that restarting a scan processes outstanding files without repeating completed metadata extraction.
 
+The ninth scan independently adds a karaoke MP3 track and its associated CDG companion under a separate library source.
+
 ## Asynchronous Workflow
 
 The demo uses the following sequence:
 
-1. `AsyncLibraryScanService.ScanLibraryAsync()` raises the `ScanStarted` event.
-2. The coordinator checks cancellation, validates the library directory and reports the discovery stage.
-3. `ILibraryScannerService.ScanAsync()` discovers supported files.
-4. `ILibraryScanOrchestrationService.ProcessLibraryAsync()` performs reconciliation, incremental scanning and persistence while forwarding the progress reporter and cancellation token.
-5. The coordinator raises `ScanCompleted` and returns the reconciliation result and scan summary if the workflow completes successfully.
-6. If the workflow is cancelled or fails, the coordinator raises `ScanCancelled` or `ScanFailed` as appropriate and rethrows the original exception.
-7. When queued progress reporting is used, the demo waits for pending progress callbacks to finish.
-8. The console application displays the results or handles the expected exception.
+1\. `AsyncLibraryScanService.ScanLibraryAsync()` raises the `ScanStarted` event.
+
+2\. The coordinator checks cancellation, validates the library directory and reports the discovery stage.
+
+3\. `ILibraryScannerService.ScanAsync()` discovers supported files.
+
+4\. `ILibraryScanOrchestrationService.ProcessLibraryAsync()` performs reconciliation, incremental scanning and persistence while forwarding the progress reporter and cancellation token.
+
+5\. The coordinator raises `ScanCompleted` and returns the reconciliation result and scan summary if the workflow completes successfully.
+
+6\. If the workflow is cancelled or fails, the coordinator raises `ScanCancelled` or `ScanFailed` as appropriate and rethrows the original exception.
+
+7\. When queued progress reporting is used, the demo waits for pending progress callbacks to finish.
+
+8\. The console application displays the results or handles the expected exception.
 
 Discovery and processing are awaited sequentially rather than executed in parallel.
 
@@ -457,12 +508,17 @@ The demo introduces `SequentialProgressSynchronizationContext`, which uses a cha
 
 When no synchronous progress handler is supplied, the `ScanWithProgressAsync()` helper:
 
-1. Creates the dedicated synchronization context.
-2. Creates a `Progress<ScanProgress>` instance that captures the context.
-3. Restores the original synchronization context.
-4. Starts processing queued progress callbacks.
-5. Executes the asynchronous scanning workflow.
-6. Completes the callback queue and awaits any remaining callbacks.
+1\. Creates the dedicated synchronization context.
+
+2\. Creates a `Progress<ScanProgress>` instance that captures the context.
+
+3\. Restores the original synchronization context.
+
+4\. Starts processing queued progress callbacks.
+
+5\. Executes the asynchronous scanning workflow.
+
+6\. Completes the callback queue and awaits any remaining callbacks.
 
 The callback queue is completed and awaited even when scanning fails or is cancelled.
 
@@ -650,7 +706,6 @@ The demo registers an additional completion handler using a lambda expression.
 EventHandler<ScanCompletedEventArgs> additionalHandler =
     (_, e) => Console.WriteLine(
         $"Additional subscriber: Received completion notification for source {e.SourceId}.");
-
 asyncLibraryScanService.ScanCompleted += additionalHandler;
 ```
 
@@ -706,11 +761,12 @@ Challenge 049 updates the demonstration to consume explicit service contracts fo
 
 ### Interface-Based Service Composition
 
-The demonstration constructs the existing concrete implementations while declaring their dependencies using the corresponding interfaces.
+During Challenge 049, the demonstration manually constructed concrete service implementations while declaring dependencies through the corresponding interfaces.
+
+The following code illustrates the original approach before Challenge 050 introduced dependency injection.
 
 ```csharp
 ILibraryScannerService libraryScannerService = new LibraryScannerService();
-
 ILibraryScanOrchestrationService orchestrationService = new LibraryScanOrchestrationService(
     trackRepository,
     fingerprintProvider,
@@ -718,7 +774,6 @@ ILibraryScanOrchestrationService orchestrationService = new LibraryScanOrchestra
     reconciliationPersistenceService,
     incrementalScanService,
     karaokeFileRepository);
-
 AsyncLibraryScanService asyncLibraryScanService = new(
     libraryScannerService,
     orchestrationService);
@@ -726,7 +781,7 @@ AsyncLibraryScanService asyncLibraryScanService = new(
 
 `AsyncLibraryScanService` receives both dependencies through its constructor without depending directly on their concrete types.
 
-The calling application remains responsible for constructing and connecting the service implementations.
+At this stage, the calling application was responsible for constructing and connecting the service implementations. Challenge 050 replaces this manual wiring in the demo with container-based service resolution.
 
 ### Behaviour Preservation
 
@@ -744,7 +799,53 @@ The existing eight demonstration scenarios verify that the introduction of servi
 
 All eight demonstration scenarios were executed successfully following the interface-based changes.
 
-Dependency injection containers, service registration and lifetime management remain outside the scope of this challenge.
+Dependency injection containers, service registration and lifetime management were outside the scope of Challenge 049; they are introduced in Challenge 050.
+
+## Challenge 050 – Dependency Injection
+
+Challenge 050 replaces the demo’s manual service construction with a .NET dependency injection container, retaining the interface-based contracts introduced in Challenge 049.
+
+### Composition Root and Service Registration
+
+`Program.cs` acts as the composition root: it creates the service collection, delegates registration to `ServiceConfiguration.AddLibraryScanningServices(connectionString)`, builds the provider, creates a scope and resolves the asynchronous scanning coordinator.
+
+```csharp
+IServiceCollection services = new ServiceCollection();
+services.AddLibraryScanningServices(connectionString);
+using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+using IServiceScope scope = provider.CreateScope();
+AsyncLibraryScanService asyncLibraryScanService =
+    scope.ServiceProvider.GetRequiredService<AsyncLibraryScanService>();
+```
+
+The `ServiceConfiguration` extension method registers interface mappings, concrete processing services, database repositories and persistence services. Factory registrations pass the SQLite connection string to constructors that require it. The container supplies the other registered constructor dependencies.
+
+Database schema initialisation stays explicit in `Program.cs`, because registering or resolving services does not initialise the SQLite database. Library sources are created through a DI-resolved `LibrarySourceRepository`.
+
+### Service Lifetimes
+
+| Lifetime | Registered services | Behaviour |
+|---|---|---|
+| Scoped | `AsyncLibraryScanService`, `ILibraryScanOrchestrationService` | One instance of each service per DI scope |
+| Transient | Scanner, incremental scanning and processing services, repositories and persistence services | New instance whenever the container resolves the service |
+
+The application maintains one scope across the demonstration. This allows the same scanning coordinator to retain event subscriptions during the nine scenarios. It does not imply that a scope automatically corresponds to one scan operation; the application controls scope boundaries.
+
+The demo uses `validateScopes: true` to detect invalid attempts to resolve scoped services from the root provider. The DI scope and provider are disposed through `using` declarations.
+
+### Karaoke Persistence Through DI
+
+The ninth pass creates a separate karaoke source and scans a simulated MP3/CDG pair using `isKaraoke: true`. The demo retrieves the persisted media track and CDG association and checks their paths, karaoke flag and source ID.
+
+This verifies the karaoke persistence behaviour of the DI-composed workflow, including successful construction of the karaoke-capable incremental scanning service. The checks validate successful persistence; they are not a dedicated transactional rollback test.
+
+### Configuration Tests
+
+The `KaraokeCodingChallenges.AsyncLibraryScanner.Tests` project contains four focused xUnit tests for the registration configuration: successful coordinator resolution; identity within a scope; distinct instances across scopes; and rejection of root-provider resolution when scope validation is enabled.
+
+```powershell
+dotnet test KaraokeCodingChallenges.AsyncLibraryScanner.Tests
+```
 
 ## Testing and Validation
 
@@ -803,14 +904,16 @@ Challenge 049 introduces four additional unit tests covering interface-based ser
 
 The tests use controlled implementations of `ILibraryScannerService` and `ILibraryScanOrchestrationService` to verify the coordinator independently of actual file discovery and SQLite persistence.
 
-Solution validation completed successfully with:
+At the completion of Challenge 049, solution validation reported:
 
 - 513 tests passed
 - 0 tests failed
 - 0 tests skipped
 - Successful .NET 10 solution build
 
-All eight demonstration scenarios were also executed successfully using interface-based service composition.
+All eight demonstration scenarios were executed successfully using interface-based service composition during Challenge 049.
+
+For Challenge 050, the new DI test project passed all four tests (zero failures and zero skips). The full solution build and test run were also reported as successful, and all nine demonstration scenarios completed, including MP3/CDG persistence verification.
 
 To run the complete test suite:
 
@@ -839,7 +942,7 @@ dotnet test
 - **Thread marshalling:** Application events do not automatically marshal notifications onto a graphical interface thread.
 - **Library source identity:** The scanning service accepts the library folder path and source ID independently without validating their relationship.
 - **No graphical interface:** The workflow is demonstrated through a console application.
-- **Manual service composition:** Service implementations are constructed and connected manually. Automated dependency resolution and service lifetime management are not yet introduced.
+- **Demonstration-specific composition:** The service registration extension method currently lives in the console demo project; it is not yet a reusable application-wide composition module.
 
 ## Outcome
 
@@ -853,6 +956,8 @@ Challenge 048 introduces strongly typed application lifecycle events, multiple e
 
 Challenge 049 introduces explicit scanning service contracts, reduces coupling between the asynchronous coordinator and its dependencies, and demonstrates interface-based service composition without changing existing scanning behaviour.
 
-The demonstration verifies that existing library behaviour is preserved across initial scanning, unchanged-file detection, missing-track reconciliation, cancellation, subsequent recovery, directory validation failures and event subscription changes.
+Challenge 050 introduces container-based service registration and resolution, scoped and transient lifetimes, and focused DI configuration tests. Its ninth demonstration verifies MP3/CDG persistence using the DI-managed scanning workflow.
 
-This provides a foundation for dependency injection and the eventual integration of responsive, cancellable and event-driven library scanning into a future Windows desktop application.
+The demonstration verifies that existing library behaviour is preserved across initial scanning, unchanged-file detection, missing-track reconciliation, cancellation, subsequent recovery, directory validation failures and event subscription changes, and adds verification of karaoke track and companion persistence.
+
+This provides a foundation for integrating DI-composed, responsive, cancellable and event-driven library scanning into a future Windows desktop application.

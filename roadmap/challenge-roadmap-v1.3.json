@@ -998,8 +998,8 @@
                 49
             ],
             "outcome": "Compose application services using a dependency injection container.",
-            "status": "Planned",
-            "notes": null
+            "status": "Completed",
+            "notes": "Introduced Microsoft.Extensions.DependencyInjection to compose the asynchronous library scanning workflow through a central ServiceConfiguration extension method. Registered scanning services, orchestration, repositories, and persistence dependencies, including services requiring SQLite connection strings. Configured AsyncLibraryScanService and ILibraryScanOrchestrationService with scoped lifetimes, while retaining transient lifetimes for lower-level dependencies. Enabled scope validation and replaced manual service construction in the console demonstration with container-based resolution. Extended the demonstration to nine scenarios, including MP3/CDG karaoke persistence with verification of the stored track, library source and CDG companion association. Added a dedicated AsyncLibraryScanner.Tests project with four passing xUnit tests covering dependency resolution, scoped instance reuse, scope isolation and invalid root-provider resolution. Full solution build and regression tests passed on .NET 10."
         },
         {
             "number": 51,
