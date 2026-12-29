@@ -28,48 +28,37 @@ The challenges build on one another over time, starting with core C# concepts an
 - Service interfaces and explicit contracts
 - Dependency inversion and interface-based constructor injection
 - Isolated service testing using test doubles
+- Performance profiling using `Stopwatch`, SQLite query plans and managed allocation measurements
 
 Milestone challenges periodically bring several earlier components together into larger workflows. The longer-term goal is to use the knowledge gained from these challenges when developing a separate Windows music and karaoke application.
 
 
 ## Current Progress
 
-The challenge series has completed **Challenge 050 – Dependency Injection**, the sixth challenge in the Application Architecture phase.
+The challenge series has completed **Challenge 050 – Dependency Injection** and is progressing through **Challenge 051 – Performance Profiling**, the seventh challenge in the Application Architecture phase.
 
-Challenge 050 builds on the service interfaces introduced in Challenge 049 by adding dependency injection using `Microsoft.Extensions.DependencyInjection`.
+Challenge 051 introduces performance measurement using `Stopwatch`, SQLite query profiling, execution plan inspection and managed memory allocation analysis.
 
-The asynchronous library scanning demonstration now uses a central `ServiceConfiguration` extension method to register application services and repositories. These dependencies are resolved through a dependency injection container rather than manually constructed in `Program.cs`.
+The [Performance Profiling demo](KaraokeCodingChallenges.PerformanceProfiling.Demo/README.md) uses temporary simulated MP3 files and an isolated SQLite database to investigate:
 
-The implementation demonstrates:
+- File discovery performance.
+- Initial and unchanged library scans.
+- Individual and repeated SQLite repository lookups.
+- The impact of SQLite connection pooling.
+- Query execution using reusable database connections.
+- SQLite indexes and query execution plans.
+- Managed memory allocations using `GC.GetAllocatedBytesForCurrentThread()`.
+- Scalability across datasets containing 500, 2,500, 10,000 and 25,000 simulated tracks.
 
-- **Constructor injection:** Supply service dependencies through constructors using existing service interfaces.
-- **Service registration:** Map interfaces to concrete implementations and configure services requiring SQLite connection strings.
-- **Scoped lifetimes:** Reuse the asynchronous scanning coordinator and orchestration service within a service scope.
-- **Transient lifetimes:** Create new instances of lower-level scanning, persistence and repository services as required.
-- **Composition root:** Centralise dependency registration and service provider creation.
-- **Scope validation:** Detect attempts to resolve scoped services directly from the root provider.
+The experiments demonstrate the performance benefits of incremental scanning and SQLite connection pooling, while confirming that existing file-path lookups use an appropriate index.
 
-The implementation builds upon:
+The implementation has passed its Release build, demonstration execution and full solution regression tests. No production performance optimisations were introduced.
 
-- **Challenge 049 – Service Interfaces**, which introduced explicit contracts and interface-based constructor injection.
-- **Challenge 048 – Application Events & Delegates**, which introduced application lifecycle events and subscriber management.
-- **Challenge 047 – Cancellation Support**, which introduced cooperative cancellation and recovery.
-- **Challenge 046 – Scan Progress Reporting**, which introduced strongly typed progress reporting.
-- **Challenge 045 – Async Library Scanner**, which introduced asynchronous file discovery and library processing.
+The challenge builds upon the asynchronous scanning, incremental processing and SQLite persistence functionality developed in earlier challenges.
 
-The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) now demonstrates nine scanning scenarios covering initial scanning, incremental processing, reconciliation, cancellation, recovery, error handling, application events and karaoke persistence.
+The [Async Library Scanner demo](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md) continues to demonstrate the dependency injection, cancellation, recovery, progress reporting and application events functionality completed through Challenge 050.
 
-The ninth scenario verifies that the DI-managed scanning workflow successfully persists an MP3 karaoke track and its associated CDG companion.
-
-The new [Async Library Scanner Tests](KaraokeCodingChallenges.AsyncLibraryScanner.Tests/README.md) project introduces four xUnit tests covering dependency resolution, scoped service identity, isolation between scopes and root-provider scope validation.
-
-The implementation has passed the full .NET 10 solution build and regression test suite. All nine demonstration scenarios have also been executed successfully.
-
-The underlying architecture continues to build upon **Challenge 044 – Persistent Library Milestone**, which integrated SQLite persistence, incremental scanning, reconciliation and MP3/CDG companion-file management.
-
-The [Persistent Library Milestone demo](KaraokeCodingChallenges.PersistentLibraryMilestone/README.md) remains available to demonstrate the earlier integrated persistent library workflow.
-
-The next planned challenge is **Challenge 051 – Performance Profiling**, following completion and merging of Challenge 050.
+The next planned challenge is **Challenge 052 – Broader Unit & Integration Testing**, followed by **Challenge 053 – Application Architecture Milestone**.
 
 The table below shows completed challenges and the remaining roadmap. Detailed requirements, dependencies and expected outcomes are documented in the [challenge roadmap](roadmap/README.md).
 
@@ -174,7 +163,7 @@ These diagrams describe the current implementation and complement the educationa
 | 048 | [Application Events & Delegates](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-048---application-events--delegates) | ☑ Completed |
 | 049 | [Service Interfaces](KaraokeCodingChallenges.IncrementalScanning/README.md#challenge-049---service-interfaces) | ☑ Completed |
 | 050 | [Dependency Injection](KaraokeCodingChallenges.AsyncLibraryScanner.Demo/README.md#challenge-050--dependency-injection) | ☑ Completed |
-| 051 | Performance Profiling | ☐ Planned |
+| 051 | [Performance Profiling](KaraokeCodingChallenges.PerformanceProfiling.Demo/README.md) | ☑ Completed |
 | 052 | Broader Unit & Integration Testing | ☐ Planned |
 | 053 | Application Architecture Milestone | ☐ Planned |
 | 054 | Playback State Model | ☐ Planned |

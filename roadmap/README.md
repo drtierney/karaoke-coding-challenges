@@ -39,7 +39,7 @@ The **Persistence** phase is complete, culminating in **Challenge 044 – Persis
 
 This phase introduced JSON and SQLite persistence, relational database repositories, database-backed search, incremental file scanning, filesystem watcher updates, reconciliation, and transactional MP3+CDG companion persistence.
 
-The **Application Architecture** phase is underway, with Challenges 045–050 completed.
+The **Application Architecture** phase is underway, with Challenges 045–051 completed.
 
 Challenge 045 introduced asynchronous entry points for media file discovery and library processing using `Task.Run()` and `async`/`await`, while preserving the existing incremental scanning, reconciliation, and SQLite persistence functionality.
 
@@ -79,8 +79,19 @@ Challenge 050 introduced a dedicated `KaraokeCodingChallenges.AsyncLibraryScanne
 
 The full .NET 10 solution build and regression test suite passed following the Challenge 050 implementation. All nine demonstration scenarios were also executed successfully.
 
-The next planned challenge is **Challenge 051 – Performance Profiling**, followed by broader testing and the Application Architecture Milestone.
+Challenge 051 introduced performance profiling techniques using `Stopwatch`, SQLite query timing, execution plan inspection and managed allocation measurements with `GC.GetAllocatedBytesForCurrentThread()`.
 
+A dedicated [Performance Profiling demo](../KaraokeCodingChallenges.PerformanceProfiling.Demo/README.md) measures file discovery, initial and unchanged library scans, SQLite repository operations and query execution using reusable database connections.
+
+Scalability experiments were conducted with 500, 2,500, 10,000 and 25,000 simulated MP3 files. The results demonstrated broadly proportional execution times, substantial improvements from incremental scanning and the performance benefits of SQLite connection pooling.
+
+SQLite query plan inspection confirmed that file-path lookups use the existing automatically generated unique index. Managed allocation measurements also demonstrated relatively stable allocation costs per operation across the tested dataset sizes.
+
+No production performance optimisations were introduced. Potential improvements to database access patterns and more detailed scanning-stage profiling remain subjects for future investigation.
+
+Challenge 051 was completed following successful Release build validation, demonstration execution and full solution regression testing.
+
+The next planned challenge is **Challenge 052 – Broader Unit & Integration Testing**, followed by **Challenge 053 – Application Architecture Milestone**.
 
 Later challenges will introduce playback architecture, MVVM, desktop UI development, and a small music and karaoke player prototype.
 
@@ -88,9 +99,7 @@ The roadmap is expected to continue evolving as the challenges progress and earl
 
 ## Challenge Dependency Map
 
-Shows how challenges build on earlier work. Dark nodes represent
-milestones. Solid arrows connect dependencies within a phase;
-dashed arrows connect dependencies between phases.
+Shows how challenges build on earlier work. Dark nodes represent milestones. Solid arrows connect dependencies within a phase; dashed arrows connect dependencies between phases.
 
 The roadmap JSON remains the authoritative source.
 
@@ -103,9 +112,7 @@ The roadmap JSON remains the authoritative source.
 
 The dependency diagram is generated from the DOT source using Graphviz.
 
-The SVG can be regenerated using the
-[Graphviz Online Editor](https://www.devtoolsdaily.com/graphviz/)
-without installing Graphviz locally.
+The SVG can be regenerated using the [Graphviz Online Editor](https://www.devtoolsdaily.com/graphviz/) without installing Graphviz locally.
 
 1. Open `challenge-dependencies.dot`.
 2. Copy the complete DOT source into the online editor.
