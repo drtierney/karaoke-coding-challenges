@@ -17,6 +17,7 @@ The diagrams describe the current implementation unless explicitly identified as
 | [Library Scanning Dependencies](library-scanning-dependencies.md) | Dependencies involved in library discovery, metadata extraction, incremental scanning and persistence. |
 | [Persistence Dependencies](persistence-dependencies.md) | Persistence-related project references, repository interfaces and service dependencies. |
 | [Media Feature Dependencies](media-feature-dependencies.md) | Relationships between media library functionality, playlists, playback, smart lists and milestone integration. |
+| [Interface and Abstraction Review](interface-abstraction-review.md) | Review of interface responsibilities, abstraction usage, dependency injection and testing implications. |
 
 Each document focuses on a particular architectural area to keep the diagrams understandable and maintainable.
 
@@ -101,3 +102,5 @@ The initial dependency documentation was established during TM-03.02 – Review 
 Related maintenance areas include service responsibilities, implementation coupling, interface usage and desktop architecture readiness.
 
 The GitHub repository and its project files remain the authoritative sources for the current implementation.
+
+TM-03.04 reviewed existing interfaces and selected concrete dependencies. The findings and recommendations are documented in the [Interface and Abstraction Review](interface-abstraction-review.md).
