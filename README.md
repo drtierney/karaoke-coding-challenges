@@ -92,16 +92,13 @@ Individual challenge READMEs contain additional information about their implemen
 
 ## Development Conventions
 
-The repository follows shared development, formatting and naming
-conventions across both coding challenges and technical maintenance
-activities.
+The repository follows shared development, formatting and naming conventions across both coding challenges and technical maintenance activities.
 
-See [Repository Development Conventions](CONTRIBUTING.md) for guidance
-on issue titles, branch names, commit messages, pull requests, code
-style and formatting validation.
+See [Repository Development Conventions](CONTRIBUTING.md) for guidance on issue titles, branch names, commit messages, pull requests, code style and formatting validation.
 
-Repository-wide formatting and code style preferences are defined in
-[.editorconfig](.editorconfig).
+Repository-wide formatting and code style preferences are defined in [.editorconfig](.editorconfig).
+
+NuGet package versions are managed centrally through [Directory.Packages.props](Directory.Packages.props). See the [NuGet Package Management](CONTRIBUTING.md#nuget-package-management) guidelines for adding and updating dependencies.
 
 ## Architecture Documentation
 

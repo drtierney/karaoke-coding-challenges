@@ -280,6 +280,65 @@ validation.
 - Record broader technical improvements in the maintenance backlog.
 - Follow established challenge and maintenance workflows.
 
+## NuGet Package Management
+
+The repository uses NuGet Central Package Management (CPM) to maintain consistent package versions across projects.
+
+Package versions are defined in the root `Directory.Packages.props` file. Individual `.csproj` files declare their required dependencies using `PackageReference` without specifying versions.
+
+### Adding Dependencies
+
+When adding a new NuGet dependency:
+
+1. Check whether the package is already defined in `Directory.Packages.props`.
+2. Add a `PackageVersion` entry if required.
+3. Add a `PackageReference` to each project that directly requires the package.
+4. Restore dependencies and verify that the solution builds and tests pass.
+
+Central declaration:
+
+```xml
+<PackageVersion Include="Example.Package" Version="1.0.0" />
+```
+
+Project reference:
+
+```xml
+<PackageReference Include="Example.Package" />
+```
+
+### Updating Dependencies
+
+Update package versions in `Directory.Packages.props` rather than individual project files.
+
+Review package compatibility and release notes before applying updates. Avoid unrelated dependency upgrades within coding challenges or technical maintenance items.
+
+Validate changes through dependency restoration, solution builds and relevant tests.
+
+### Project-Specific Exceptions
+
+Prefer consistent package versions across the solution.
+
+Project-specific version overrides should only be introduced where there is a documented compatibility or functional requirement.
+
+Avoid enabling transitive dependency pinning without explicit justification.
+
+### Dependency Validation
+
+Restore, build and test the solution using:
+
+```powershell
+dotnet restore KaraokeCodingChallenges.slnx
+dotnet build KaraokeCodingChallenges.slnx --no-restore
+dotnet test KaraokeCodingChallenges.slnx --no-build
+```
+
+Inspect direct and transitive dependencies using:
+
+```powershell
+dotnet package list --project KaraokeCodingChallenges.slnx --include-transitive
+```
+
 ## Maintaining These Conventions
 
 These conventions may evolve as the repository grows.
