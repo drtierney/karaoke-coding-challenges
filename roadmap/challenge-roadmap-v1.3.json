@@ -1002,23 +1002,23 @@
             "notes": "Introduced Microsoft.Extensions.DependencyInjection to compose the asynchronous library scanning workflow through a central ServiceConfiguration extension method. Registered scanning services, orchestration, repositories, and persistence dependencies, including services requiring SQLite connection strings. Configured AsyncLibraryScanService and ILibraryScanOrchestrationService with scoped lifetimes, while retaining transient lifetimes for lower-level dependencies. Enabled scope validation and replaced manual service construction in the console demonstration with container-based resolution. Extended the demonstration to nine scenarios, including MP3/CDG karaoke persistence with verification of the stored track, library source and CDG companion association. Added a dedicated AsyncLibraryScanner.Tests project with four passing xUnit tests covering dependency resolution, scoped instance reuse, scope isolation and invalid root-provider resolution. Full solution build and regression tests passed on .NET 10."
         },
         {
-            "number": 51,
-            "title": "Performance Profiling",
-            "phase": "Application Architecture",
-            "category": "Performance",
-            "concepts": [
-                "Stopwatch",
-                "benchmarking concepts",
-                "allocations",
-                "query timing"
-            ],
-            "buildsOn": [
-                44,
-                45
-            ],
-            "outcome": "Measure and investigate performance bottlenecks in realistic workflows.",
-            "status": "Planned",
-            "notes": null
+        "number": 51,
+        "title": "Performance Profiling",
+        "phase": "Application Architecture",
+        "category": "Performance",
+        "concepts": [
+            "Stopwatch",
+            "benchmarking concepts",
+            "allocations",
+            "query timing"
+        ],
+        "buildsOn": [
+            44,
+            45
+        ],
+        "outcome": "Measure and investigate performance bottlenecks in realistic workflows.",
+        "status": "Completed",
+        "notes": "Introduced a dedicated PerformanceProfiling.Demo project using Stopwatch and GC.GetAllocatedBytesForCurrentThread to measure scanning performance, SQLite query execution and managed allocations. Profiled simulated libraries containing 500, 2500, 10000 and 25000 files, including initial and unchanged scans. Compared SQLite repository lookups with and without connection pooling, measured reusable ID-only queries and verified existing FilePath index usage through EXPLAIN QUERY PLAN. Results demonstrated broadly proportional scaling, substantial incremental scanning benefits and relatively stable per-operation allocations. The Release build, profiling demonstration and full solution regression tests passed. No production optimisations were introduced."
         },
         {
             "number": 52,
