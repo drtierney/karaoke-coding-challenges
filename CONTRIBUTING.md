@@ -286,6 +286,14 @@ The repository uses NuGet Central Package Management (CPM) to maintain consisten
 
 Package versions are defined in the root `Directory.Packages.props` file. Individual `.csproj` files declare their required dependencies using `PackageReference` without specifying versions.
 
+### Test Framework and Execution
+
+The repository uses xUnit v3 for unit and integration testing. Test projects reference `xunit.v3.mtp-off` and `xunit.runner.visualstudio`, with package versions managed centrally in `Directory.Packages.props`.
+
+VSTest remains the test execution platform, supporting test discovery and execution through the .NET CLI and Visual Studio Test Explorer.
+
+Migration to Microsoft Testing Platform is tracked separately under TM-04.10.
+
 ### Adding Dependencies
 
 When adding a new NuGet dependency:
