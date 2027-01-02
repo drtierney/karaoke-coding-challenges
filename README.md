@@ -85,7 +85,7 @@ dotnet build
 Run the complete test suite with:
 
 ```text
-dotnet test
+dotnet test KaraokeCodingChallenges.slnx
 ```
 
 Individual challenge READMEs contain additional information about their implementation, concepts practised, tests, and example output where applicable.
