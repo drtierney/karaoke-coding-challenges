@@ -578,54 +578,54 @@ The solution continues to target .NET 10.
 
 From the repository root:
 
-```powershell
+```text
 dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests
 ```
 
 To run the complete solution suite:
 
-```powershell
-dotnet test
+```text
+dotnet test KaraokeCodingChallenges.slnx
 ```
 
 ### Running Progress Reporting Tests
 
 To run only the 25 progress reporting tests introduced in Challenge 046:
 
-```powershell
-dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter "FullyQualifiedName~ScanProgressTests|FullyQualifiedName~IncrementalScanProgressTests|FullyQualifiedName~LibraryScanOrchestrationProgressTests|FullyQualifiedName~AsyncLibraryScanProgressTests"
+```text
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests -- --filter-query "/*/*/(ScanProgressTests)|(IncrementalScanProgressTests)|(LibraryScanOrchestrationProgressTests)|(AsyncLibraryScanProgressTests)"
 ```
 
-Individual test classes can also be executed using a fully qualified name filter.
+Individual test classes can also be executed using a class filter.
 
 For example:
 
-```powershell
-dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter FullyQualifiedName~ScanProgressTests
+```text
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests -- --filter-class "*ScanProgressTests*"
 ```
 
 ### Running Cancellation Tests
 
 To run the 36 cancellation tests introduced within the IncrementalScanning test project during Challenge 047:
 
-```powershell
-dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter "FullyQualifiedName~IncrementalScanCancellationTests|FullyQualifiedName~LibraryScanOrchestrationCancellationTests"
+```text
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests -- --filter-query "/*/*/(IncrementalScanCancellationTests)|(LibraryScanOrchestrationCancellationTests)"
 ```
 
 ### Running Application Event Tests
 
 To run the 16 application event tests introduced in Challenge 048:
 
-```powershell
-dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter FullyQualifiedName~AsyncLibraryScanEventTests
+```text
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests -- --filter-class "*AsyncLibraryScanEventTests*"
 ```
 
 ### Running Service Interface Tests
 
 To run the four interface-based service coordination tests introduced in Challenge 049:
 
-```powershell
-dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests --filter FullyQualifiedName~AsyncLibraryScanServiceInterfaceTests
+```text
+dotnet test KaraokeCodingChallenges.IncrementalScanning.Tests -- --filter-class "*AsyncLibraryScanServiceInterfaceTests*"
 ```
 
 ## Challenge 040 Verification

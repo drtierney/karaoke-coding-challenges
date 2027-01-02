@@ -288,11 +288,25 @@ Package versions are defined in the root `Directory.Packages.props` file. Indivi
 
 ### Test Framework and Execution
 
-The repository uses xUnit v3 for unit and integration testing. Test projects reference `xunit.v3.mtp-off` and `xunit.runner.visualstudio`, with package versions managed centrally in `Directory.Packages.props`.
+The repository uses xUnit v3 for unit and integration testing, with Microsoft Testing Platform (MTP) v2 as the test execution platform.
 
-VSTest remains the test execution platform, supporting test discovery and execution through the .NET CLI and Visual Studio Test Explorer.
+Test projects reference `xunit.v3.mtp-v2` and `Microsoft.Testing.Extensions.CodeCoverage`, with package versions managed centrally in `Directory.Packages.props`.
 
-Migration to Microsoft Testing Platform is tracked separately under TM-04.10.
+The repository's `global.json` configures `Microsoft.Testing.Platform` as the test runner. Tests can be discovered, executed and debugged through Visual Studio Test Explorer or run using the .NET CLI.
+
+Run the complete test suite using:
+
+```powershell
+dotnet test KaraokeCodingChallenges.slnx --no-build
+```
+
+Generate a merged Cobertura code coverage report using:
+
+```powershell
+dotnet test KaraokeCodingChallenges.slnx --no-build -- --coverage --coverage-output-format cobertura
+```
+
+Coverage reports are generated under the `TestResults` directory.
 
 ### Adding Dependencies
 

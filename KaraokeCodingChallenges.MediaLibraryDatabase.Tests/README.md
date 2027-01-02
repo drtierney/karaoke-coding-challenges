@@ -464,13 +464,13 @@ Challenge 043 builds on this coverage without duplicating existing tests.
 
 Run the Challenge 043 integration tests:
 
-```powershell
-dotnet test KaraokeCodingChallenges.MediaLibraryDatabase.Tests --filter "FullyQualifiedName~DatabasePersistenceIntegrationTests"
+```text
+dotnet test KaraokeCodingChallenges.MediaLibraryDatabase.Tests -- --filter-class "*DatabasePersistenceIntegrationTests*"
 ```
 
 Run the complete solution test suite:
 
-```powershell
+```text
 dotnet test
 ```
 
